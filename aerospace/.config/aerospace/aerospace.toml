@@ -4,6 +4,13 @@
 # It's not necessary to copy all keys to your config.
 # If the key is missing in your config, "default-config.toml" will serve as a fallback
 
+# See: https://nikitabobko.github.io/AeroSpace/guide#config-version
+config-version = 2
+
+# Workspaces that stay alive even when empty. Since config-version 2 this is no longer
+# inferred from the keybindings, so add new workspaces here as well as to the bindings below.
+persistent-workspaces = ['1', '2', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'M', 'N', 'P', 'T']
+
 # You can use it to add commands that run after login to macOS user session.
 # 'start-at-login' needs to be 'true' for 'after-login-command' to work
 # Available commands: https://nikitabobko.github.io/AeroSpace/commands
@@ -96,6 +103,7 @@ alt-shift-ctrl-cmd-l = 'move right'
 # See: https://nikitabobko.github.io/AeroSpace/commands#move-node-to-workspace
 alt-shift-ctrl-cmd-1 = 'move-node-to-workspace 1'
 alt-shift-ctrl-cmd-2 = 'move-node-to-workspace 2'
+alt-shift-ctrl-cmd-a = 'move-node-to-workspace A' # Agent Browser
 alt-shift-ctrl-cmd-b = 'move-node-to-workspace B' # Browser
 alt-shift-ctrl-cmd-c = 'move-node-to-workspace C' # Communications
 alt-shift-ctrl-cmd-d = 'move-node-to-workspace D' # Dev Browser
@@ -134,6 +142,7 @@ alt-shift-ctrl-l = 'focus right'
 # See: https://nikitabobko.github.io/AeroSpace/commands#workspace
 alt-shift-ctrl-1 = 'workspace 1'
 alt-shift-ctrl-2 = 'workspace 2'
+alt-shift-ctrl-a = 'workspace A' # Agent Browser
 alt-shift-ctrl-b = 'workspace B' # Browser
 alt-shift-ctrl-c = 'workspace C' # Communications
 alt-shift-ctrl-d = 'workspace D' # Dev Browser
@@ -182,10 +191,17 @@ alt-shift-l = ['join-with right', 'mode main']
 
 # The default setting for workspaces is "main", so we only need to define the workspaces we want to lock to the secondary screen.
 2 = 'secondary'
+A = 'secondary'
 B = 'secondary'
 C = 'secondary'
 D = 'secondary'
 G = 'secondary'
+
+# Workspace A (Agent Browser)
+# Chrome for Testing, driven by agent-browser
+[[on-window-detected]]
+if.app-id = 'com.google.chrome.for.testing'
+run = 'move-node-to-workspace A'
 
 # Workspace B (Browser)
 # Helium
@@ -195,10 +211,6 @@ run = 'move-node-to-workspace B'
 # Chrome
 [[on-window-detected]]
 if.app-id = 'com.google.Chrome'
-run = 'move-node-to-workspace B'
-# Chrome for Testing
-[[on-window-detected]]
-if.app-id = 'com.google.chrome.for.testing'
 run = 'move-node-to-workspace B'
 # Chromium
 [[on-window-detected]]

@@ -4,5 +4,8 @@ function gwc --description "Create a new git worktree"
         return 1
     end
     set -l worktree_dir (git create-worktree -b $argv[1])
+    # The tool can succeed without printing a path (for example with --help),
+    # and `cd` with an empty argument would go somewhere unexpected.
+    and test -n "$worktree_dir"
     and cd $worktree_dir
 end
