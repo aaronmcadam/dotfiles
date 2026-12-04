@@ -1,4 +1,4 @@
-# git-create-worktree: requirements for the rewrite
+# git-create-worktree: PRD for the rewrite
 
 The rewrite replaces `bin/bin/git-create-worktree` (bash) with a TypeScript tool. The `gwc` fish function stays as it is: it runs the tool and `cd`s into the path the tool prints.
 
@@ -149,4 +149,4 @@ Checked by hand only, by decision: the Clack drawing, what `-v` shows, colour wi
 - A small wrapper at `bin/bin/git-create-worktree` stays stowed into `~/bin`. It runs `node` from the PATH: no asdf path is written into it. In a repo that pins an older Node, that older Node runs the tool; running `.ts` directly needs Node 22.18 or newer.
 - `bin/.stow-local-ignore` lists `^/git-create-worktree`, so `stow */` links only the wrapper. Without it, a dry run of stow links the whole package into `~`, `node_modules` included.
 - `git create-worktree --help` opens git's manual page lookup, because git intercepts `--help` for subcommands. `git create-worktree -h` and `git-create-worktree --help` show the tool's help.
-- This requirements file sits at the dotfiles root because stow doesn't link root-level files.
+- This PRD lives in `specs/git-create-worktree/` (moved from the dotfiles root on 2026-12-04). `specs/.stow-local-ignore` ignores everything in `specs/`, so `stow */` links nothing from it into `~`.

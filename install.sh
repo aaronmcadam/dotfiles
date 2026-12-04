@@ -28,8 +28,12 @@ install_brew() {
 }
 
 install_fish() {
-  fancy_echo "Creating local shell config..."
-  cp fish/.config/fish/config.local.example.fish fish/.config/fish/config.local.fish
+  # Host-only vars live outside the repo, beside the installer-owned config.fish.
+  if [ ! -e "$HOME/.config/fish/config.local.fish" ]; then
+    fancy_echo "Creating local shell config..."
+    mkdir -p "$HOME/.config/fish"
+    cp fish/.config/fish/config.local.example.fish "$HOME/.config/fish/config.local.fish"
+  fi
 
   if ! [[ $SHELL =~ "fish" ]]; then
     fancy_echo "Configuring shell..."
@@ -90,6 +94,7 @@ install_asdf() {
   add_or_update_asdf_plugin "lua"
   add_or_update_asdf_plugin "python"
   add_or_update_asdf_plugin "ruby"
+  add_or_update_asdf_plugin "rust"
 
   # This will install languages based on .tool-versions
   asdf install

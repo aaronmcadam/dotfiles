@@ -1,0 +1,3 @@
+# specs/ holds documents, not config. `stow */` still treats it as a package,
+# so ignore everything in it and nothing is linked into ~.
+.*
