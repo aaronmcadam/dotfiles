@@ -137,7 +137,7 @@ Proposed. Every step needs a check ("is this done?") as well as the action. `bre
 
 The runbook below is the cutover. Before it: the branch is complete and green, and the old stow packages are deleted *on the branch* (the cleanup commit), because `stow -D` runs from `~/dotfiles` while it's still on `main`, before the merge.
 
-- [ ] Cleanup commit on `modernise`: delete the old stow packages, `.stowrc`, `specs/.stow-local-ignore` and `home/.stow-local-ignore`; tidy `.gitignore` (drop the `ssh` lines, since `ssh/!config` was never valid negation, and the old `config.local.fish` path).
+- [x] Cleanup on `modernise` (2026-12-04): the old stow packages, `.stowrc`, `specs/.stow-local-ignore` and `home/.stow-local-ignore` deleted after checking all 80 tracked files had identical copies in `home/` (the `gwc` wrapper is the template); `.gitignore` tidied (the `ssh` lines, since `ssh/!config` was never valid negation, and the old `config.local.fish` path).
 - [ ] Re-copy `fish_plugins` and `lazy-lock.json` from `~/dotfiles` (`main`) into `home/` just before merging: Fisher and Lazy write to the old copies until the cutover.
 - [x] README: the stow recipes became chezmoi ones (2026-12-04).
 - [ ] Run the runbook; tick each step.

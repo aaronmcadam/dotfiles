@@ -9,7 +9,6 @@ Instructions for working in this repo. `home/CLAUDE.md` is different: it's the g
 - The repo root is a pnpm workspace (`package.json`, `pnpm-workspace.yaml`, one `pnpm-lock.yaml`); run pnpm from the root; `pnpm test` and `pnpm typecheck` go through Turborepo (`turbo.json`), and `pnpm test --force` skips its cache. Versions live once in the `catalog:` of `pnpm-workspace.yaml` and packages write `"catalog:"`. Its packages, the TypeScript tools, are in `packages/<name>/`, and their wrappers live in `home/bin/`.
 - `specs/<tool>/PRD.md` holds one spec per tool: why, decisions, plan, Now/Next/Later checklists. No separate requirements file.
 - `brew/Brewfile` is the Homebrew list; the setup tool runs `brew bundle --file` on it.
-- Until the stow-to-chezmoi cutover (`specs/setup/PRD.md`), the old stow packages (`fish/`, `nvim/`, …) sit beside `home/`. A change to a file there must be made in both copies.
 
 ## Rules
 

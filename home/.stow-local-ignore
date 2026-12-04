@@ -1,3 +1,0 @@
-# home/ is chezmoi's source (see .chezmoiroot). Until the cutover the stow
-# packages sit beside it, so stow must not link anything from here.
-.*

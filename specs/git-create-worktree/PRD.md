@@ -1,6 +1,6 @@
 # git-create-worktree: PRD for the rewrite
 
-The rewrite replaces `bin/bin/git-create-worktree` (bash) with a TypeScript tool. The `gwc` fish function stays as it is: it runs the tool and `cd`s into the path the tool prints.
+The rewrite replaced `bin/bin/git-create-worktree` (bash, since deleted) with a TypeScript tool. The `gwc` fish function stays as it is: it runs the tool and `cd`s into the path the tool prints.
 
 ## Why rewrite
 
@@ -145,8 +145,7 @@ Checked by hand only, by decision: the Clack drawing, what `-v` shows, colour wi
 
 ## Where the tool lives
 
-- The source lives in `dotfiles/bin/git-create-worktree/`. `install.sh` runs `stow */`, which would link that folder into `~`, so `bin/.stow-local-ignore` excludes it. That file replaces stow's built-in ignore list, so it repeats the built-in patterns too.
-- A small wrapper at `bin/bin/git-create-worktree` stays stowed into `~/bin`. It runs `node` from the PATH: no asdf path is written into it. In a repo that pins an older Node, that older Node runs the tool; running `.ts` directly needs Node 22.18 or newer.
-- `bin/.stow-local-ignore` lists `^/git-create-worktree`, so `stow */` links only the wrapper. Without it, a dry run of stow links the whole package into `~`, `node_modules` included.
+- The source lives in `packages/git-create-worktree/`, a package in the repo's pnpm workspace (moved from `bin/git-create-worktree/` on 2026-12-04). Nothing outside `home/` is applied to `~`, so it needs no ignore file.
+- A small wrapper, `home/bin/executable_git-create-worktree.tmpl`, becomes `~/bin/git-create-worktree`. chezmoi writes the repo's path into it, and it runs `node` from the PATH: no version manager's path is written into it. In a repo that pins an older Node, that older Node runs the tool; running `.ts` directly needs Node 22.18 or newer. It's a template, so it's a real file, not a link: an edit to it needs `chezmoi apply`.
 - `git create-worktree --help` opens git's manual page lookup, because git intercepts `--help` for subcommands. `git create-worktree -h` and `git-create-worktree --help` show the tool's help.
-- This PRD lives in `specs/git-create-worktree/` (moved from the dotfiles root on 2026-12-04). `specs/.stow-local-ignore` ignores everything in `specs/`, so `stow */` links nothing from it into `~`.
+- This PRD lives in `specs/git-create-worktree/` (moved from the dotfiles root on 2026-12-04).

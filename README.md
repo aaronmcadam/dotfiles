@@ -124,7 +124,7 @@ mise upgrade --bump    # install it and rewrite the pins
 
 ## AzVim
 
-My Neovim distribution is called [AzVim](https://github.com/aaronmcadam/dotfiles/tree/main/nvim/.config/nvim).
+My Neovim distribution is called [AzVim](https://github.com/aaronmcadam/dotfiles/tree/main/home/dot_config/nvim).
 
 ## Inspiration
 

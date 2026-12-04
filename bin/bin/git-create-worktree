@@ -1,4 +1,0 @@
-#!/bin/sh
-# Runs the TypeScript git-create-worktree with whichever node is on the PATH.
-# The source lives beside this folder, in dotfiles/bin/git-create-worktree.
-exec node "$HOME/dotfiles/bin/git-create-worktree/src/cli.ts" "$@"
