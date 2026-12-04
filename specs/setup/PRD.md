@@ -124,23 +124,111 @@ Proposed. Every step needs a check ("is this done?") as well as the action. `bre
 
 ### `home/` layout
 
-- [ ] `.chezmoiroot` holds `home`; every stow package's files are copied (not moved) into `home/` with chezmoi's names. The stow packages stay until the cutover, so `~/dotfiles` keeps working; `home/.stow-local-ignore` stops `stow */` linking from `home/` meanwhile. Done so far (2026-12-04): `fish` and the plain `~/.config` packages (nvim, aerospace, atuin, ghostty, lazygit, starship, zellij; opencode and tig removed as unused), and `claude` (own commands and `CLAUDE.md`; third-party `rams`, `web-interface-guidelines` and `ui-skills` deleted: third-party skills are installed on the host); the preview shows all 72 files as stow links becoming chezmoi links, nothing else.
-- [ ] Exports imported by hand (Raycast, Stream Deck, Vimium) and the Brewfile stay outside `home/`. Today they're linked into `~` (`~/latest.rayconfig`, `~/Brewfile`, …); after the cutover they aren't.
+- [x] `.chezmoiroot` holds `home`; every stow package's files are copied into `home/` with chezmoi's names (2026-12-04): `fish`, the plain `~/.config` packages (nvim, aerospace, atuin, ghostty, lazygit, starship, zellij; opencode and tig removed as unused), `claude` (own commands and `CLAUDE.md`; third-party skills deleted, since they're installed on the host), `git`, `zsh`, `ssh` and `bin`. The preview shows every stow link becoming a chezmoi link, plus the new mise config, and nothing else.
+- [x] Exports imported by hand (Raycast, Stream Deck, Vimium) and the Brewfile stay outside `home/`. Today they're linked into `~` (`~/latest.rayconfig`, `~/Brewfile`, …); after the cutover they aren't.
 - [x] `create_private_config.local.fish` from `config.local.example.fish` (2026-12-04).
 - [x] `home/bin/executable_git-trunk` (a copy) and `home/bin/executable_git-create-worktree.tmpl`; `bin/git-create-worktree/` moved to `packages/git-create-worktree/` (2026-12-04). Executable and template files are real copies even in symlink mode, so an edit to a wrapper needs `chezmoi apply`.
 - [x] `home/private_dot_ssh/config` (2026-12-04). The preview shows `~/.ssh` changing from a link (`dotfiles/ssh/.ssh`) to a real folder with mode 700.
 - [x] `~/bin` is also a whole-folder link into `~/dotfiles` today (stow folded it); the preview shows it becoming a real folder. Until `stow -D` removes the link, the preview reads `~/bin/git-trunk` through it and reports no change for that file, so the preview is only exact after unstowing.
-- [ ] `fish_variables` and other files tools write (ignored in git today) stay out of `home/`.
-- [ ] chezmoi config: `sourceDir = "~/dotfiles"`, `mode = "symlink"`. Written by hand for the cutover; the tool writes it later.
+- [x] `fish_variables` and other files tools write (ignored in git today) stay out of `home/`.
+- [ ] chezmoi config: `sourceDir` = `~/dotfiles`, `mode = "symlink"`. Written by hand in the runbook; the tool writes it later.
 
 ### Cutover
 
-- [ ] `chezmoi diff` from the clone against the real `~` shows only links moving from the old folders to `home/`, plus the files listed above.
-- [ ] Clean-shell snapshot before; `stow -D */` (this removes the `~/.ssh` and `~/bin` links); `mkdir -m 700 ~/.ssh` and move `id_ed25519`, `id_ed25519.pub`, `known_hosts` and `known_hosts.old` from `~/dotfiles/ssh/.ssh/` into it (not `agent/`: it holds ssh-agent sockets, recreated on their own); check `ssh -T git@github.com` before going further; pull; `chezmoi apply`; snapshot after, identical.
-- [ ] Copy `fish_plugins` and `lazy-lock.json` into `home/` again just before, since Fisher and Lazy write to the old copies until then.
-- [ ] A separate commit deletes the old stow packages, `.stowrc`, `specs/.stow-local-ignore` and `home/.stow-local-ignore`, and tidies `.gitignore`: drop the `ssh` lines (`ssh/!config` was never valid negation) and the old `config.local.fish` path, add `node_modules/`. The leftover `~/dotfiles/ssh/.ssh/agent/` sockets go with the old folder.
-- [ ] The way back is written down before starting: remove chezmoi's links, `git switch main`, `stow */`, put the SSH folder back.
-- [ ] README: the stow recipes become chezmoi ones (keeping things out, a tool that replaces a file).
+The runbook below is the cutover. Before it: the branch is complete and green, and the old stow packages are deleted *on the branch* (the cleanup commit), because `stow -D` runs from `~/dotfiles` while it's still on `main`, before the merge.
+
+- [ ] Cleanup commit on `modernise`: delete the old stow packages, `.stowrc`, `specs/.stow-local-ignore` and `home/.stow-local-ignore`; tidy `.gitignore` (drop the `ssh` lines, since `ssh/!config` was never valid negation, and the old `config.local.fish` path).
+- [ ] Re-copy `fish_plugins` and `lazy-lock.json` from `~/dotfiles` (`main`) into `home/` just before merging: Fisher and Lazy write to the old copies until the cutover.
+- [x] README: the stow recipes became chezmoi ones (2026-12-04).
+- [ ] Run the runbook; tick each step.
+
+#### Runbook
+
+Run in a terminal that's already open: between steps 2 and 7, new shells start without fish config. Each `git` command still needs its own go-ahead when Claude runs it.
+
+0. **Install the tools.** The Brewfile on the branch lists both.
+
+   ```bash
+   brew install chezmoi mise
+   ```
+
+1. **Snapshot the shell before.**
+
+   ```bash
+   mkdir -p ~/cutover
+   env -i HOME=$HOME USER=$USER TERM=$TERM PATH=/usr/bin:/bin:/usr/sbin:/sbin /opt/homebrew/bin/fish -i -c 'printf "%s\n" $PATH; set --names --export; abbr --show; functions --names' > ~/cutover/before.txt
+   ```
+
+2. **Remove stow's links**, from `~/dotfiles` on `main`. This also removes the `~/.ssh` and `~/bin` folder links.
+
+   ```bash
+   cd ~/dotfiles && stow -D */
+   ```
+
+   Check: `ls -la ~/.config/fish ~/.ssh ~/bin` shows no links into `dotfiles`, and `~/.ssh` and `~/bin` are gone.
+
+3. **Give the SSH keys a real home.** Not `agent/`: it holds ssh-agent sockets, recreated on their own.
+
+   ```bash
+   mkdir -m 700 ~/.ssh
+   mv ~/dotfiles/ssh/.ssh/id_ed25519 ~/dotfiles/ssh/.ssh/id_ed25519.pub ~/dotfiles/ssh/.ssh/known_hosts ~/dotfiles/ssh/.ssh/known_hosts.old ~/.ssh/
+   ssh -T git@github.com
+   ```
+
+   Check: GitHub answers "You've successfully authenticated". **Stop here if it doesn't**, and take the way back.
+
+4. **Bring in the branch.** Merge `modernise` into `main` (on GitHub, or locally), then in `~/dotfiles`:
+
+   ```bash
+   git -C ~/dotfiles pull --ff-only
+   ```
+
+   Check: `~/dotfiles/home/` exists and the old package folders are gone.
+
+5. **Point chezmoi at the repo.**
+
+   ```bash
+   mkdir -p ~/.config/chezmoi
+   printf 'sourceDir = "%s/dotfiles"\nmode = "symlink"\n' "$HOME" > ~/.config/chezmoi/chezmoi.toml
+   ```
+
+6. **Last look.** Read-only.
+
+   ```bash
+   chezmoi status
+   chezmoi diff | less
+   ```
+
+   Expected: an `A` (add) for every managed file, `~/.ssh` and `~/bin` as new folders, the new `~/.config/mise/config.toml`, and nothing for `config.fish`, `config.local.fish` (it exists, so `create_` leaves it) or `fish_variables`.
+
+7. **Apply.**
+
+   ```bash
+   chezmoi apply -v
+   chezmoi status
+   ```
+
+   Check: `chezmoi status` prints nothing.
+
+8. **Snapshot after and compare.**
+
+   ```bash
+   env -i HOME=$HOME USER=$USER TERM=$TERM PATH=/usr/bin:/bin:/usr/sbin:/sbin /opt/homebrew/bin/fish -i -c 'printf "%s\n" $PATH; set --names --export; abbr --show; functions --names' > ~/cutover/after.txt
+   diff ~/cutover/before.txt ~/cutover/after.txt
+   ```
+
+   Expected: only the `oc` abbreviation gone (opencode was removed).
+
+9. **Use it.** Open a new terminal; `gwc -h`, `git trunk`, `nvim`, `ssh -T git@github.com` all work. Then delete `~/cutover` and the leftover `~/dotfiles/ssh/` (its `agent/` sockets), and `~/.config/opencode/` if it's no longer wanted.
+
+#### The way back
+
+- **Before step 7:** `git -C ~/dotfiles reset --hard <main before the merge>` (if step 4 ran), move the four SSH files back into `~/dotfiles/ssh/.ssh/` and `rmdir ~/.ssh`, then `cd ~/dotfiles && stow */`.
+- **After step 7:** first remove chezmoi's files, keeping `config.local.fish` (it's managed through `create_`, but holds this machine's secrets), then the same as above. Names with spaces (the fish themes) need the newline-to-NUL step:
+
+  ```bash
+  chezmoi managed --include=files,symlinks --path-style=absolute | grep -v '/config.local.fish$' | tr '\n' '\0' | xargs -0 rm
+  ```
 
 ### mise
 
