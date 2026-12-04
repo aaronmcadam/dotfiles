@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs the TypeScript git-create-worktree with whichever node is on the PATH.
+# The source lives in packages/git-create-worktree in the dotfiles repo; chezmoi
+# fills in the repo's path when it writes this file.
+exec node "{{ .chezmoi.workingTree }}/packages/git-create-worktree/src/cli.ts" "$@"

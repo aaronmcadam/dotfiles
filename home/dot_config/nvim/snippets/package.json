@@ -1,0 +1,22 @@
+{
+  "name": "azvim-snippets",
+  "contributes": {
+    "snippets": [
+      {
+        "language": [
+          "typescript",
+          "typescriptreact"
+        ],
+        "path": "./typescript/typescript.json"
+      },
+      {
+        "language": "typescriptreact",
+        "path": "./typescript/react.json"
+      },
+      {
+        "language": "markdown",
+        "path": "./markdown.json"
+      }
+    ]
+  }
+}

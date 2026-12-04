@@ -38,7 +38,7 @@
 ## Shell
 
 - I use fish in my terminal. Your Bash tool runs **zsh**: write bash/zsh syntax (`for … done`).
-- Quote globs (`--include="*.tsx"`), and use `find` when a pattern may match nothing: in zsh an unmatched glob aborts the whole command. Variables hold one argument (`"a b c"` stays one), so write multiple paths out literally.
+- Quote globs meant for a tool (`--include="*.tsx"`), so the shell doesn't expand them first. An unmatched glob passes through as plain text (`setopt NO_NOMATCH` in `~/.zshrc`). Variables hold one argument (`"a b c"` stays one), so write multiple paths out literally.
 - `grep` is ugrep. `timeout` does not exist.
 - **An empty search result is more often a broken command than a real negative.** Before reporting "nothing found", re-run against a case known to match.
 

@@ -4,3 +4,5 @@ ssh
 ssh/!config
 .DS_Store
 fish/.config/fish/config.local.fish
+node_modules/
+.turbo/

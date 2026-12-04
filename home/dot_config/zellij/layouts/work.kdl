@@ -1,0 +1,24 @@
+layout {
+  default_tab_template {
+    children
+    pane size=1 borderless=true {
+      plugin location="zellij:compact-bar" {
+        tooltip "F1"
+      }
+    }
+  }
+
+  pane_template name="nvim" {
+    command "nvim"
+  }
+
+  tab name="pkm" focus=true cwd="~/Obsidian/Remote Second Brain/"{
+    nvim
+  }
+
+  tab name="dotfiles" cwd="~/dotfiles" {
+    nvim
+  }
+
+  tab name="dev" cwd="~/Developer"
+}

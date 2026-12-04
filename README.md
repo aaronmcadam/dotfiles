@@ -17,65 +17,60 @@ Run specific parts of the setup:
 
 ### Notes
 
-- **Fish plugins**: Tracked in `fish/.config/fish/fish_plugins` - add plugins with `fisher install <plugin>` and they'll be saved automatically
-- **Stow conflicts**: If stow fails because a target file already exists, first find out why (see "Recipe: when a tool replaces a symlink" below). `stow --adopt */` moves the existing file *over the tracked one* and links it, so only use it when you want the machine's copy, then review with `git diff` and `git restore` what you don't want
+- **Fish plugins**: tracked in `home/dot_config/fish/fish_plugins`. `fisher install <plugin>` writes through chezmoi's link, so the change lands in this repo.
+- **Is this machine in sync?** `chezmoi status` prints nothing when `~` matches the repo; `chezmoi diff` shows exactly what `chezmoi apply` would change. Both are read-only.
+- **chezmoi asks "has changed since chezmoi last wrote it"**: something else edited the file. Find out why first (see "Recipe: when a tool rewrites a managed file" below). Don't reach for `chezmoi apply --force`.
 
-### Partial Directory Tracking
+### How the repo maps to `~`
 
-Some tools have directories containing both config we want to track and auto-generated files we don't (plugin files, caches, state). By default, stow symlinks entire directories, which would cause those generated files to end up in the repo.
+`.chezmoiroot` holds `home`, so `home/` mirrors your home folder and nothing else in the repo is applied. Names in `home/` carry chezmoi's prefixes, which it strips when it writes the file:
 
-**Solution**: Use `--no-folding` in `.stowrc`. This makes stow create real directories and only symlink individual files. Generated files stay local and never end up in dotfiles.
+| In `home/` | In `~` |
+|---|---|
+| `dot_config/fish/conf.d/main.fish` | `.config/fish/conf.d/main.fish` |
+| `private_dot_ssh/config` | `.ssh/config`, owner-only permissions |
+| `bin/executable_git-trunk` | `bin/git-trunk`, executable |
+| `dot_config/fish/create_private_config.local.fish` | `.config/fish/config.local.fish`, written only if missing |
 
-**Example - Fish**: The `functions/` directory contains both custom functions (`mcd.fish`, `gwc.fish`) and Fisher plugin files. With `--no-folding`, stow symlinks only our custom functions while Fisher's plugins remain as regular files.
+`chezmoi add <file>` picks the name for you.
 
-**Example - Claude**: The `~/.claude/` directory contains custom commands/skills alongside generated files (history, cache). With `--no-folding`, stow symlinks only the files in dotfiles while Claude's runtime files stay local.
+**Links or copies.** chezmoi runs in symlink mode (`mode = "symlink"` in `~/.config/chezmoi/chezmoi.toml`). Plain files become links into this repo, so editing either side is the same edit, and tools that rewrite their own config (Fisher, Lazy's `lazy-lock.json`) write straight into the repo. Files that are private, executable, templates or `create_` are written as real files: edit them in `home/` and run `chezmoi apply`, or edit them in `~` and run `chezmoi re-add`.
 
-### Recipe: keeping things out of stow
+**Only the files you track.** chezmoi manages files one by one; folders in `~` are real folders. Generated files next to tracked ones (Fisher's plugin functions in `~/.config/fish/functions/`, Claude's history and cache in `~/.claude/`) stay local and never end up in the repo.
 
-`install.sh` runs `stow */`, so every top-level folder is a package and everything in it is linked into `~`. Pick the case that fits:
+### Recipe: keeping things out of `~`
 
-**A folder that isn't config** (docs, specs): put a `.stow-local-ignore` inside it that ignores everything. Stow still takes the folder as a package, but links nothing from it.
+**Not config** (specs, tool source in `packages/`, exports you import by hand, the Brewfile): keep it outside `home/`. It's tracked but never applied.
 
-```bash
-# specs/.stow-local-ignore
-.*
-```
-
-**Part of a package shouldn't be linked** (source code next to a script): list it in that package's `.stow-local-ignore`, with `^/` to match from the package root. This file *replaces* stow's built-in ignore list, so copy the defaults in first (see `bin/.stow-local-ignore`).
-
-```bash
-# bin/.stow-local-ignore: links bin/bin/git-create-worktree, not its source
-^/git-create-worktree
-```
-
-**A file that differs per machine** (secrets, installer edits): don't track it at all; `--no-folding` lets it sit in a stowed folder as a regular file. Fish uses this:
-
-- `~/.config/fish/conf.d/main.fish`: tracked, the shared config.
-- `~/.config/fish/config.fish`: host-only, for installers such as `pnpm setup`, which rewrite it and would replace a symlink with a real file.
-- `~/.config/fish/config.local.fish`: host-only, this machine's variables and secrets (created from `config.local.example.fish`).
-
-**Doesn't work:** `--ignore=specs` in `.stowrc`. It matches files *inside* packages, not package names, so the folder is still stowed.
-
-**Check before and after a change** with a dry run. It lists what would be linked and reports any conflict, such as a real file where a link belongs:
-
-```bash
-stow -n -v */
-```
-
-### Recipe: when a tool replaces a symlink
-
-Some installers rewrite a config file instead of editing it in place, which turns the symlink into a regular file. The repo copy stops being used, and the next `stow */` stops with a conflict:
+**Inside `home/` but not on every machine**: list the target path in `home/.chezmoiignore`. It takes glob patterns and can be a template, to skip a file on one machine only.
 
 ```text
-cannot stow dotfiles/fish/.config/fish/config.fish over existing target .config/fish/config.fish since neither a link nor a directory
+# home/.chezmoiignore
+.config/some-tool/cache
 ```
 
-Seen on 2026-11-06: the pnpm installer (`curl -fsSL https://get.pnpm.io | sh -`) rewrote `~/.config/fish/config.fish` to add its `PATH` block.
+**A file that differs per machine** (secrets, installer edits): don't track it, or track only a starting copy with `create_`. Fish uses both:
 
-1. **Compare the two copies.** The difference is usually just what the tool added.
+- `~/.config/fish/conf.d/main.fish`: tracked, the shared config.
+- `~/.config/fish/config.fish`: not managed, left to installers such as pnpm's, which rewrite it.
+- `~/.config/fish/config.local.fish`: this machine's variables and secrets, written once from `create_private_config.local.fish` and never touched again.
+
+**Check before and after a change**: `chezmoi managed` lists every file chezmoi owns, and `chezmoi status` should be empty after `chezmoi apply`.
+
+### Recipe: when a tool rewrites a managed file
+
+Some installers rewrite a config file instead of editing it in place, which replaces chezmoi's link with a regular file. The repo copy stops being used. `chezmoi status` lists the file, and `chezmoi apply` stops to ask:
+
+```text
+.config/fish/config.fish has changed since chezmoi last wrote it (overwrite/all-overwrite/skip/Skip-conflicts/quit)?
+```
+
+Seen on 2026-11-06 (under stow): the pnpm installer (`curl -fsSL https://get.pnpm.io | sh -`) rewrote `~/.config/fish/config.fish` to add its `PATH` block. That's why `config.fish` is no longer managed.
+
+1. **See what changed.** `chezmoi diff` shows what `apply` would do, so the tool's additions show up as lines `apply` would *remove*.
 
    ```bash
-   diff ~/.config/fish/config.fish ~/dotfiles/fish/.config/fish/config.fish
+   chezmoi diff ~/.config/fish/config.fish
    ```
 
 2. **Find what wrote it.** Look at the file's modification time, then at shell history around it.
@@ -86,12 +81,9 @@ Seen on 2026-11-06: the pnpm installer (`curl -fsSL https://get.pnpm.io | sh -`)
    ```
 
 3. **Decide who owns the file.**
-   - *The tool will write to it again* (installers, `pnpm setup`): give the file to the tool. Move your config somewhere the tool doesn't write, such as `conf.d/main.fish` for fish, and leave the original untracked. See "A file that differs per machine" above.
-   - *It was a one-off:* copy anything worth keeping into the repo version, then link it again:
-
-     ```bash
-     rm ~/.config/fish/config.fish && cd ~/dotfiles && stow fish
-     ```
+   - *The tool will write to it again* (installers): give the file to the tool. Move your config somewhere the tool doesn't write, such as `conf.d/main.fish` for fish, then stop managing the file with `chezmoi forget ~/.config/fish/config.fish`. If you and the tool must share one file, a `modify_` script can keep your lines between marker comments and leave the tool's alone.
+   - *Keep the machine's version:* `chezmoi re-add <file>` copies it into the repo; review with `git diff`, then `chezmoi apply` to link it again.
+   - *Keep the repo's version:* `chezmoi apply <file>` and answer `overwrite`.
 
 4. **Check nothing changed for the shell.** Take a snapshot of a clean shell before the fix and again after, then compare. `env -i` stops the current session's `PATH` from hiding what the config sets, and `--names` keeps secrets out of the file.
 
@@ -101,7 +93,34 @@ Seen on 2026-11-06: the pnpm installer (`curl -fsSL https://get.pnpm.io | sh -`)
    diff /tmp/before.txt /tmp/after.txt
    ```
 
-5. **Run the stow dry run again** (`stow -n -v */`): no conflicts.
+5. **`chezmoi status` is empty again.**
+
+### Recipe: trying and switching language versions (mise)
+
+Global versions live in `~/.config/mise/config.toml`, pinned to exact versions (`node = "26.13.0"`) so it's always clear what's installed. `pin = true` there makes mise write exact versions even when you ask for an alias like `lts`.
+
+**Try a version in one shell**, without changing the default. It installs the version if needed and lasts until the shell closes:
+
+```fish
+mise shell node@lts      # or node@24, node@latest
+node -v
+mise shell --unset node  # back to the default
+```
+
+For a single command: `mise exec node@lts -- node -v`.
+
+**Make it the default.** This writes the exact version it resolved (for example `node = "26.14.0"`) into `config.toml`, which is a link into this repo, so the change shows up in `git diff`:
+
+```fish
+mise use -g node@lts
+```
+
+**Update everything:**
+
+```fish
+mise outdated --bump   # what's newer
+mise upgrade --bump    # install it and rewrite the pins
+```
 
 ## AzVim
 

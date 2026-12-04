@@ -1,0 +1,14 @@
+# Global tool versions (mise), pinned to exact versions so it's always clear
+# what's installed. `mise outdated --bump` lists newer releases; `mise upgrade
+# --bump` installs them and rewrites these lines (keeping exact versions).
+# Edits made by mise land in the dotfiles repo through chezmoi's link.
+[settings]
+pin = true # `mise use -g node@26` writes the exact version it resolved to
+
+[tools]
+node = "26.13.0"
+go = "1.24.0"
+python = "3.13.2"
+ruby = "3.4.2"
+rust = "1.85.0"
+lua = "5.1.5"

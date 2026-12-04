@@ -57,7 +57,6 @@ brew "ripgrep"
 brew "shellcheck"
 brew "starship"
 brew "stow"
-brew "tig"
 brew "utf8proc", args: ["HEAD"]
 brew "tmux"
 brew "tree"
