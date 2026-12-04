@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "vitest run --testTimeout=30000",
-    "typecheck": "tsc"
+    "check-types": "tsc"
   },
   "dependencies": {
     "commander": "catalog:",
@@ -12,6 +12,7 @@
     "tinyexec": "catalog:"
   },
   "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

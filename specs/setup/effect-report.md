@@ -1,6 +1,6 @@
 # Would Effect help the setup tool?
 
-Written 2026-12-04, after Aaron asked: "use Effect lib for the stateful code if it helps", then "but how would Effect help". Not a decision yet; the PRD links here.
+Written 2026-12-04, after Aaron asked: whether the Effect library would help with the stateful code, and then how exactly it would help. Not a decision yet; the PRD links here.
 
 ## Short answer
 
@@ -48,7 +48,7 @@ The PRD asks for "which steps finished, which failed, which didn't run". In Effe
 ## Costs
 
 - **A different way of writing TypeScript:** generator functions (`Effect.gen`, `yield*`), `Effect` return types everywhere, and a learning curve. Every function it touches changes shape.
-- **It departs from "the same approach as `gwc`"** (a PRD decision): the two tools would no longer read alike.
+- **The two tools would read differently.** Allowed (Decisions: builds on what `gwc` proved, not on its structure), but a cost when switching between them.
 - **A large dependency** for a tool that otherwise uses four small libraries.
 
 ## Facts and inferences
@@ -59,6 +59,6 @@ The PRD asks for "which steps finished, which failed, which didn't run". In Effe
 ## Proposal
 
 1. Keep `check` as plain async functions behind the `Machine` port.
-2. When the action steps start, spike the step runner (ordered steps, stop on failure, the account, Ctrl-C, log file) with Effect, after reading its current docs.
+2. Build the step runner plain first, `gwc`-style. Only if Ctrl-C cleanup of running processes gets hard to get right (see the PRD), spike it (ordered steps, stop on failure, the account, Ctrl-C, log file) with Effect, after reading its current docs.
 3. Compare it with `gwc`'s runner on: lines of code, how Ctrl-C cleanup reads, and how tests fake the machine.
 4. Adopt it (and move `check` onto it) only if it's clearly simpler. Revisit sooner if `check` starts needing timeouts or concurrency.

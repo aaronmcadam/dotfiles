@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc"
+    "check-types": "tsc"
   },
   "dependencies": {
     "@clack/prompts": "catalog:",
@@ -13,6 +13,7 @@
     "tinyexec": "catalog:"
   },
   "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { Command } from 'commander'
 import pc from 'picocolors'
 import { check, machineChecks } from './checks.ts'
-import { realMachine } from './machine.ts'
+import { loggingMachine, realMachine } from './machine.ts'
 
 const program = new Command('setup check')
   .description('Report whether this Mac matches the dotfiles. Changes nothing.')
@@ -13,6 +13,7 @@ const program = new Command('setup check')
   .option('--login-shell <path>', 'the login shell (default: read with dscl)')
   .option('--fish <path>', "fish's path", '/opt/homebrew/bin/fish')
   .option('--json', 'print the results as JSON (for tests)')
+  .option('--debug', 'log every call to the machine and what came back, on stderr')
   .option(
     '--only <group>',
     'check only the home folder steps (home) or the machine-wide ones (machine)',
@@ -26,24 +27,28 @@ const opts = program.opts<{
   fish: string
   json?: boolean
   only?: string
+  debug?: boolean
 }>()
 if (opts.only !== undefined && opts.only !== 'home' && opts.only !== 'machine') {
   program.error(`--only takes home or machine, not ${opts.only}`)
 }
 
+const machine = opts.debug
+  ? loggingMachine(realMachine, (line) => console.error(pc.dim(`· ${line}`)))
+  : realMachine
 const home = resolve(opts.home)
 const source = resolve(opts.source)
 const results = [
   ...(opts.only === 'machine'
     ? []
-    : await check(realMachine, {
+    : await check(machine, {
         home,
         source,
         shells: opts.shells,
         fish: opts.fish,
         loginShell: opts.loginShell,
       })),
-  ...(opts.only === 'home' ? [] : await machineChecks(realMachine, { home, source })),
+  ...(opts.only === 'home' ? [] : await machineChecks(machine, { home, source })),
 ]
 
 const notDone = results.filter((r) => r.state !== 'done').length

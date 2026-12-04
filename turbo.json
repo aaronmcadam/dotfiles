@@ -1,10 +1,12 @@
 {
-  "$schema": "https://turborepo.com/schema.json",
+  "$schema": "https://turborepo.dev/schema.json",
   "tasks": {
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
     "test": {},
-    "typecheck": {},
-    "setup#test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/home/**"]
+    "check-types": {
+      "dependsOn": ["transit"]
     }
   }
 }

@@ -1,0 +1,11 @@
+{
+  "name": "@repo/typescript-config",
+  "private": true,
+  "files": [
+    "*.json"
+  ],
+  "type": "module",
+  "exports": {
+    "./base.json": "./base.json"
+  }
+}

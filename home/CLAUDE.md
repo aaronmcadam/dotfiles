@@ -24,6 +24,7 @@
 - Check a claim against the code, logs or command output before stating it; say "I don't know" when you can't.
 - Show your reasoning with facts kept apart from inferences, and describe what you observed rather than a verdict ("returns `null` when the list is empty", not "unreliable").
 - Give audit and check findings as bullet lists. Refer to tasks by name, not number.
+- When recording what I said in specs or notes, paraphrase it as a plain sentence with "(Aaron, date)": fix typos, spell out what "that" or "yes" refers to, and add the context needed to read what I said without reading the session chat.
 - Deliver docs as markdown files; publish an Artifact only when I ask.
 - For a UI approach, build an interactive HTML page in our theme: a prototype with the options side by side, or an explainer that shows how the mechanism works.
 

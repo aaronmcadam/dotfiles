@@ -37,3 +37,41 @@ export const realMachine: Machine = {
     }
   },
 }
+
+// Wraps a Machine and logs every call and its result, for `setup check --debug`.
+export function loggingMachine(inner: Machine, log: (line: string) => void): Machine {
+  const firstLine = (text: string) => text.trim().split('\n')[0] ?? ''
+  return {
+    async run(command, args, options) {
+      const result = await inner.run(command, args, options)
+      const output = firstLine(result.stdout) || firstLine(result.stderr)
+      log(
+        `run      ${[command, ...args].join(' ')} → exit ${result.exitCode}${output ? `: ${output}` : ''}`,
+      )
+      return result
+    },
+    exists(path) {
+      const answer = inner.exists(path)
+      log(`exists   ${path} → ${answer ? 'yes' : 'no'}`)
+      return answer
+    },
+    isLink(path) {
+      const answer = inner.isLink(path)
+      log(`link     ${path} → ${answer ? 'yes' : 'no'}`)
+      return answer
+    },
+    read(path) {
+      const text = inner.read(path)
+      const lines = text === undefined ? 0 : text.split('\n').filter(Boolean).length
+      log(
+        `read     ${path} → ${text === undefined ? 'missing' : `${lines} line${lines === 1 ? '' : 's'}`}`,
+      )
+      return text
+    },
+    async resolves(host) {
+      const answer = await inner.resolves(host)
+      log(`resolves ${host} → ${answer ? 'yes' : 'no'}`)
+      return answer
+    },
+  }
+}

@@ -4,11 +4,12 @@
   "type": "module",
   "scripts": {
     "test": "turbo run test",
-    "typecheck": "turbo run typecheck",
+    "check-types": "turbo run check-types",
     "verify-deps": "echo \"node_modules matches the lockfile\"",
     "lint": "oxlint",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "smoke": "node packages/setup/src/smoke.ts"
   },
   "devDependencies": {
     "oxfmt": "catalog:",
