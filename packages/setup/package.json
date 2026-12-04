@@ -1,0 +1,19 @@
+{
+  "name": "setup",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run --testTimeout=30000",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "commander": "catalog:",
+    "picocolors": "catalog:",
+    "tinyexec": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

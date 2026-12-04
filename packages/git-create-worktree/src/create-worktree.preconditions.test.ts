@@ -67,7 +67,7 @@ describe('preconditions', () => {
     })
   })
 
-  test('when the base doesn\'t exist, it refuses and names the base', async () => {
+  test("when the base doesn't exist, it refuses and names the base", async () => {
     const result = await checkPreconditions({
       ...optionsFor(repos.projectRoot, 'add-thing'),
       base: 'origin/does-not-exist',
@@ -81,7 +81,7 @@ describe('preconditions', () => {
     })
   })
 
-  test('when the base doesn\'t exist, the branch preconditions are skipped rather than counted against it', async () => {
+  test("when the base doesn't exist, the branch preconditions are skipped rather than counted against it", async () => {
     await localBranchAheadOfMain(repos, 'add-thing', ['a change'])
 
     const result = await checkPreconditions({
@@ -97,9 +97,7 @@ describe('preconditions', () => {
 
     expect(result).toMatchObject({
       ok: false,
-      failures: [
-        { kind: 'invalid-branch-name', message: expect.stringContaining('foo..bar') },
-      ],
+      failures: [{ kind: 'invalid-branch-name', message: expect.stringContaining('foo..bar') }],
     })
   })
 

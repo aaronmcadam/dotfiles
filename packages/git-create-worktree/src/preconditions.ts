@@ -6,9 +6,7 @@ export type BranchTip = {
   hash: string
   date: string
   subject: string
-  history:
-    | { kind: 'shared'; ahead: number; behind: number }
-    | { kind: 'unrelated' }
+  history: { kind: 'shared'; ahead: number; behind: number } | { kind: 'unrelated' }
 }
 
 export type Failure =
@@ -28,9 +26,7 @@ export type Plan = {
   base: string
 }
 
-export type PreconditionResult =
-  | { ok: true; plan: Plan }
-  | { ok: false; failures: Failure[] }
+export type PreconditionResult = { ok: true; plan: Plan } | { ok: false; failures: Failure[] }
 
 export type PreconditionOptions = {
   cwd: string
@@ -104,7 +100,9 @@ export async function findProject(
   return { ok: true, project: { gitDir, projectRoot: dirname(gitDir) } }
 }
 
-export async function checkPreconditions(options: PreconditionOptions): Promise<PreconditionResult> {
+export async function checkPreconditions(
+  options: PreconditionOptions,
+): Promise<PreconditionResult> {
   const found = await findProject(options.cwd)
   if (!found.ok) {
     return found

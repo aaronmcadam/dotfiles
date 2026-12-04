@@ -185,7 +185,11 @@ describe('reporting unmet preconditions', () => {
 
   test('an existing local branch shows its tip and its distance from the base', () => {
     const failures: Failure[] = [
-      { kind: 'local-branch-exists', message: 'The branch add-thing already exists locally.', tip: sharedTip },
+      {
+        kind: 'local-branch-exists',
+        message: 'The branch add-thing already exists locally.',
+        tip: sharedTip,
+      },
     ]
 
     const report = formatUnmetPreconditions(failures, 'origin/main')
@@ -212,7 +216,11 @@ describe('reporting unmet preconditions', () => {
 
   test('a branch on the remote is shown the same way, labelled as being on the remote', () => {
     const failures: Failure[] = [
-      { kind: 'remote-branch-exists', message: 'The branch add-thing already exists on origin.', tip: sharedTip },
+      {
+        kind: 'remote-branch-exists',
+        message: 'The branch add-thing already exists on origin.',
+        tip: sharedTip,
+      },
     ]
 
     const report = formatUnmetPreconditions(failures, 'origin/main')
@@ -223,8 +231,16 @@ describe('reporting unmet preconditions', () => {
 
   test('each unmet precondition starts its own bulleted line, with branch details indented under it', () => {
     const failures: Failure[] = [
-      { kind: 'folder-exists', message: 'The folder /p/add-thing already exists.', path: '/p/add-thing' },
-      { kind: 'local-branch-exists', message: 'The branch add-thing already exists locally.', tip: sharedTip },
+      {
+        kind: 'folder-exists',
+        message: 'The folder /p/add-thing already exists.',
+        path: '/p/add-thing',
+      },
+      {
+        kind: 'local-branch-exists',
+        message: 'The branch add-thing already exists locally.',
+        tip: sharedTip,
+      },
     ]
 
     const report = formatUnmetPreconditions(failures, 'origin/main')
@@ -239,8 +255,16 @@ describe('reporting unmet preconditions', () => {
 
   test('several unmet preconditions are all listed in one report', () => {
     const failures: Failure[] = [
-      { kind: 'folder-exists', message: 'The folder /p/add-thing already exists.', path: '/p/add-thing' },
-      { kind: 'local-branch-exists', message: 'The branch add-thing already exists locally.', tip: sharedTip },
+      {
+        kind: 'folder-exists',
+        message: 'The folder /p/add-thing already exists.',
+        path: '/p/add-thing',
+      },
+      {
+        kind: 'local-branch-exists',
+        message: 'The branch add-thing already exists locally.',
+        tip: sharedTip,
+      },
     ]
 
     const report = formatUnmetPreconditions(failures, 'origin/main')

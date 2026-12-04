@@ -25,11 +25,11 @@ Run specific parts of the setup:
 
 `.chezmoiroot` holds `home`, so `home/` mirrors your home folder and nothing else in the repo is applied. Names in `home/` carry chezmoi's prefixes, which it strips when it writes the file:
 
-| In `home/` | In `~` |
-|---|---|
-| `dot_config/fish/conf.d/main.fish` | `.config/fish/conf.d/main.fish` |
-| `private_dot_ssh/config` | `.ssh/config`, owner-only permissions |
-| `bin/executable_git-trunk` | `bin/git-trunk`, executable |
+| In `home/`                                         | In `~`                                                    |
+| -------------------------------------------------- | --------------------------------------------------------- |
+| `dot_config/fish/conf.d/main.fish`                 | `.config/fish/conf.d/main.fish`                           |
+| `private_dot_ssh/config`                           | `.ssh/config`, owner-only permissions                     |
+| `bin/executable_git-trunk`                         | `bin/git-trunk`, executable                               |
 | `dot_config/fish/create_private_config.local.fish` | `.config/fish/config.local.fish`, written only if missing |
 
 `chezmoi add <file>` picks the name for you.
@@ -67,7 +67,7 @@ Some installers rewrite a config file instead of editing it in place, which repl
 
 Seen on 2026-11-06 (under stow): the pnpm installer (`curl -fsSL https://get.pnpm.io | sh -`) rewrote `~/.config/fish/config.fish` to add its `PATH` block. That's why `config.fish` is no longer managed.
 
-1. **See what changed.** `chezmoi diff` shows what `apply` would do, so the tool's additions show up as lines `apply` would *remove*.
+1. **See what changed.** `chezmoi diff` shows what `apply` would do, so the tool's additions show up as lines `apply` would _remove_.
 
    ```bash
    chezmoi diff ~/.config/fish/config.fish
@@ -81,9 +81,9 @@ Seen on 2026-11-06 (under stow): the pnpm installer (`curl -fsSL https://get.pnp
    ```
 
 3. **Decide who owns the file.**
-   - *The tool will write to it again* (installers): give the file to the tool. Move your config somewhere the tool doesn't write, such as `conf.d/main.fish` for fish, then stop managing the file with `chezmoi forget ~/.config/fish/config.fish`. If you and the tool must share one file, a `modify_` script can keep your lines between marker comments and leave the tool's alone.
-   - *Keep the machine's version:* `chezmoi re-add <file>` copies it into the repo; review with `git diff`, then `chezmoi apply` to link it again.
-   - *Keep the repo's version:* `chezmoi apply <file>` and answer `overwrite`.
+   - _The tool will write to it again_ (installers): give the file to the tool. Move your config somewhere the tool doesn't write, such as `conf.d/main.fish` for fish, then stop managing the file with `chezmoi forget ~/.config/fish/config.fish`. If you and the tool must share one file, a `modify_` script can keep your lines between marker comments and leave the tool's alone.
+   - _Keep the machine's version:_ `chezmoi re-add <file>` copies it into the repo; review with `git diff`, then `chezmoi apply` to link it again.
+   - _Keep the repo's version:_ `chezmoi apply <file>` and answer `overwrite`.
 
 4. **Check nothing changed for the shell.** Take a snapshot of a clean shell before the fix and again after, then compare. `env -i` stops the current session's `PATH` from hiding what the config sets, and `--names` keeps secrets out of the file.
 

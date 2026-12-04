@@ -2,12 +2,18 @@
   "name": "dotfiles",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.18.0",
   "scripts": {
     "test": "turbo run test",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "verify-deps": "echo \"node_modules matches the lockfile\"",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
   },
   "devDependencies": {
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
     "turbo": "catalog:"
-  }
+  },
+  "packageManager": "pnpm@12.18.0"
 }

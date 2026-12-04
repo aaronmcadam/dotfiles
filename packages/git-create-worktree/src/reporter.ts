@@ -1,10 +1,4 @@
-export type StepId =
-  | 'fetch'
-  | 'create-worktree'
-  | 'push'
-  | 'install'
-  | 'bootstrap'
-  | 'post-setup'
+export type StepId = 'fetch' | 'create-worktree' | 'push' | 'install' | 'bootstrap' | 'post-setup'
 
 export type ReporterEvent =
   | { type: 'step-started'; step: StepId; label: string }

@@ -73,12 +73,7 @@ export async function projectWithMainWorktree(
 
   mkdirSync(projectRoot)
   await git(projectRoot, 'clone', '--bare', origin, '.git')
-  await git(
-    projectRoot,
-    'config',
-    'remote.origin.fetch',
-    '+refs/heads/*:refs/remotes/origin/*',
-  )
+  await git(projectRoot, 'config', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*')
   await git(projectRoot, 'fetch', 'origin')
   await git(projectRoot, 'worktree', 'add', 'main', 'main')
 
@@ -100,11 +95,7 @@ export async function ordinaryClone(repos: TestRepos): Promise<string> {
 }
 
 // A local branch made from main, with commits of its own.
-export async function localBranchAheadOfMain(
-  repos: TestRepos,
-  branch: string,
-  commits: string[],
-) {
+export async function localBranchAheadOfMain(repos: TestRepos, branch: string, commits: string[]) {
   const scratch = join(repos.projectRoot, 'scratch-for-branch')
   await git(repos.projectRoot, 'worktree', 'add', '-b', branch, scratch, 'origin/main')
   for (const message of commits) {
@@ -120,14 +111,7 @@ export async function localBranchWithUnrelatedHistory(
   branch: string,
   subject: string,
 ) {
-  const emptyTree = await git(
-    repos.projectRoot,
-    'hash-object',
-    '-t',
-    'tree',
-    '-w',
-    '/dev/null',
-  )
+  const emptyTree = await git(repos.projectRoot, 'hash-object', '-t', 'tree', '-w', '/dev/null')
   const commitHash = await git(repos.projectRoot, 'commit-tree', emptyTree, '-m', subject)
   await git(repos.projectRoot, 'branch', branch, commitHash)
 }
@@ -181,7 +165,5 @@ export function recordingReporter(): Reporter & { events: ReporterEvent[] } {
 }
 
 export function startedSteps(reporter: { events: ReporterEvent[] }) {
-  return reporter.events
-    .filter((event) => event.type === 'step-started')
-    .map((event) => event.step)
+  return reporter.events.filter((event) => event.type === 'step-started').map((event) => event.step)
 }

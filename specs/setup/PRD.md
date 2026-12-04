@@ -26,6 +26,10 @@ Problems seen with `install.sh`, each found in use or in the 2026-12-04 audit:
 
 - **TypeScript, like `gwc`** (2026-12-04). Complex CLIs are easier to write and test in TypeScript, and the `gwc` rewrite worked out the method.
 - **Packages, like `gwc`** (Aaron, 2026-12-04): "i want the same top class experience". Commander, Clack, picocolors and tinyexec, not only Node's built-ins.
+- **The same approach as `gwc`, not its code** (Aaron, 2026-12-04: "i wouldnt suggest we share actual source code i meant approach"). The same libraries, reporter interface, recording reporter in tests and terminal output style; each tool keeps its own source.
+- **oxlint and oxfmt at the root** (Aaron, 2026-12-04: "also add oxlint and oxfmt"; "i want the markdown formatted"). `pnpm lint`, `pnpm format`, `pnpm format:check`, from the catalog. `.oxfmtrc.json` keeps the existing style (single quotes, no semicolons, width 100: the width that changed the fewest files) and ignores `home/` (files tools write, such as `lazy-lock.json`) and the exports. Markdown is formatted: oxfmt aligns tables and writes emphasis as `_word_`, and leaves prose wrapping alone.
+- **Ports and adapters for reading the machine** (Aaron, 2026-12-04: "or the ports and adapter approach"). Checks ask a `Machine` port (run a command, does a path exist, is it a link, read a file, does a host resolve); the real adapter uses tinyexec, `fs` and `dns`, tests pass a fake with canned answers and run in-process. A few CLI tests keep the real adapter and real chezmoi on a fake home, for the wiring. Chosen over fake programs on the `PATH`, because it also covers the DNS lookup and needs no path options. An experiment: revisit if the fake adapter grows logic of its own (parsing commands to decide what to answer).
+- **Real-tool issues: a debug flag and a smoke script** (Aaron, 2026-12-04: "maybe we could have a simple smoke script … or maybe we have a debug flag"). Fakes can't notice a tool changing its output, so: `setup check --debug` wraps the real adapter in a logging one that prints every call and its raw result; `pnpm smoke` runs the real adapter read-only and checks each tool's output still has the shape the checks parse. Neither is part of `pnpm test`; both first run at the cutover (smoke first, then `check --debug`), and again after a tool upgrade looks suspicious.
 - **A pnpm workspace** (Aaron, 2026-12-04: "i use pnpm monorepos all the time"). A root `package.json` and `pnpm-workspace.yaml` cover `packages/*`: one `pnpm install`, one lockfile, shared dev tools (TypeScript, Vitest, a base `tsconfig`), `pnpm -r test`, and later a shared reporter as a `workspace:*` dependency. Replaces the earlier plan for the setup tool to use npm and `package-lock.json` because pnpm wouldn't exist yet: the bootstrap now installs pnpm first (pnpm 12 is a native binary; its installer needs no Node).
 - **Turborepo runs the tasks** (Aaron, 2026-12-04: "i prefer turborepo for monorepo management … for task running"). Root `pnpm test` and `pnpm typecheck` run `turbo run test` / `turbo run typecheck` (turbo 2.11.13, `turbo.json` at the root), as in his other monorepos. With no build step, turbo mostly orders and caches test and typecheck runs; a repeat run with unchanged inputs replays from cache (`--force` reruns).
 - **Shared versions through a pnpm catalog** (Aaron, 2026-12-04: the same workspace setup for shared dependencies as in his other monorepos). `pnpm-workspace.yaml` declares each version once under `catalog:`; every `package.json` (root included) writes `"catalog:"`; `catalogMode: prefer` makes `pnpm add` use the catalog. Shared config goes in workspace packages too: a `packages/typescript-config` (and a Vitest config if needed) once `packages/setup` gives it a second user.
@@ -38,7 +42,7 @@ Problems seen with `install.sh`, each found in use or in the 2026-12-04 audit:
 
 - **chezmoi replaces stow, in symlink mode** (Aaron, 2026-12-04): "i just want something modern that'd work properly for me … its not hard to revert". First kept stow for its clearer mental model; changed after comparing. Others weighed and set aside: home-manager (Nix, also replaces the Brewfile and mise), yadm, dotbot, rcm, Dotter, dotdrop, Tuckr. A throwaway trial on the fish files (chezmoi 2.74.2, 2026-12-04) showed:
   - `mode = "symlink"` links plain files back into the source, so Fisher's and Lazy's edits land in the repo, as with stow. `create_`, `modify_` and template files stay real files.
-  - In copy mode, `chezmoi diff` after a Fisher edit shows `apply` *removing* the new line: the reason to use symlink mode.
+  - In copy mode, `chezmoi diff` after a Fisher edit shows `apply` _removing_ the new line: the reason to use symlink mode.
   - `create_config.local.fish` is written once; later edits survive `apply`.
   - `modify_config.fish` with `# >>> dotfiles` markers keeps pnpm's block and adds its own once, however often `apply` runs.
   - `run_onchange_` with a hash of `fish_plugins` ran once over two applies and again after `fish_plugins` changed.
@@ -89,7 +93,7 @@ flowchart LR
 
 1. **Build the `home/` layout** from the stow packages, checked with `chezmoi diff` from the clone against the real `~` (read-only). Done; the old packages are deleted on the branch.
 2. **Swap asdf for mise in the config:** mise's activation in `main.fish`, the Brewfile, and `home/dot_tool-versions` and the asdf lines removed. Checked by reading and with the preview; mise isn't run on this Mac yet.
-3. **Spike `setup check` only.** One file, inline, no abstractions. Each step answers "is this done?" and the run prints a report. Built against a fake home folder in a temporary directory.
+3. **Spike `setup check` only.** One file, inline, no abstractions. Each step answers "is this done?" and the run prints a report. It runs only against fake home folders in temporary directories, not this Mac, until the cutover (Aaron, 2026-12-04), even though it changes nothing. First slice: the home-folder steps (chezmoi config, dotfiles in sync, SSH key, fish in `/etc/shells`, login shell); the machine-wide steps follow once the report format feels right.
 4. **Add the action steps, one slice at a time, test-first.** List each slice's tests in plain words, agree them, see them fail, then write the code. Tests run against fake home folders; Homebrew and Xcode steps are checked by hand at the cutover. Then reverse TDD for the spike's code: keep a copy, disable it, write the tests, see them fail, restore it.
 5. **Write `bootstrap.sh`** (about 20 lines: Command Line Tools, Homebrew, `brew shellenv`, `brew install node`, pnpm's installer, `pnpm install`, hand over) and replace `install.sh` with it; rewrite the README's install section. `install.sh` is broken on the branch until then, which is fine because nothing runs it.
 6. **Cut over, once.** Merge to `main` and run the runbook (Cutover, below) on this Mac, or the finished tool if it covers those steps by then; compare clean-shell snapshots from before and after. The fresh-Mac trial follows when there's a Mac to run it on (Open questions).
@@ -98,22 +102,24 @@ flowchart LR
 
 Proposed. Every step needs a check ("is this done?") as well as the action. `brew bundle check` replaces today's `brew update` plus a full `brew bundle` on every run.
 
-| Step | Done when | Asks for a password |
-|---|---|---|
-| Xcode Command Line Tools (bootstrap) | `xcode-select -p` succeeds | yes |
-| Homebrew (bootstrap) | `/opt/homebrew/bin/brew` exists | yes |
-| Node (bootstrap) | `/opt/homebrew/bin/node` exists | no |
-| Brewfile (installs chezmoi, mise, fish) | `brew bundle check` succeeds | sometimes |
-| chezmoi config | `~/.config/chezmoi/chezmoi.toml` sets `sourceDir` and `mode = "symlink"` | no |
-| Dotfiles | `chezmoi status` prints nothing | no |
-| Fish in `/etc/shells` | the line is present | yes |
-| Fisher plugins | `fisher list` matches `fish_plugins` | no |
-| mise tools | `mise ls --missing` lists nothing (command to confirm in the spike) | no |
-| pnpm (bootstrap) | `~/Library/pnpm/bin/pnpm` exists; fish's `config.fish` has its `PATH` block | no |
-| Workspace dependencies (bootstrap) | `pnpm install --frozen-lockfile` has nothing to do | no |
-| dnsmasq | `/etc/resolver/test` exists and `demo.test` resolves | yes |
-| SSH key | `~/.ssh/id_ed25519` exists | passphrase |
-| Login shell (last) | `dscl . -read ~ UserShell` shows fish | yes |
+| Step                                    | Done when                                                                                                                                                                                      | Asks for a password | Action     |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------- |
+| Xcode Command Line Tools (bootstrap)    | `xcode-select -p` succeeds                                                                                                                                                                     | yes                 | guarded    |
+| Homebrew (bootstrap)                    | `/opt/homebrew/bin/brew` exists                                                                                                                                                                | yes                 | guarded    |
+| Node (bootstrap)                        | `/opt/homebrew/bin/node` exists                                                                                                                                                                | no                  | guarded    |
+| Brewfile (installs chezmoi, mise, fish) | `brew bundle check` succeeds                                                                                                                                                                   | sometimes           | guarded    |
+| chezmoi config                          | `~/.config/chezmoi/chezmoi.toml` sets `sourceDir` and `mode = "symlink"`                                                                                                                       | no                  | guarded    |
+| Dotfiles                                | `chezmoi status` prints nothing                                                                                                                                                                | no                  | always run |
+| Fish in `/etc/shells`                   | the line is present                                                                                                                                                                            | yes                 | guarded    |
+| Fisher plugins                          | `fisher list` matches `fish_plugins`                                                                                                                                                           | no                  | always run |
+| mise tools                              | mise lists no missing tools (command from mise's docs; confirmed by the smoke script)                                                                                                          | no                  | guarded    |
+| pnpm (bootstrap)                        | `~/Library/pnpm/bin/pnpm` exists; fish's `config.fish` has its `PATH` block                                                                                                                    | no                  | guarded    |
+| Workspace dependencies (bootstrap)      | `pnpm --config.verify-deps-before-run=error run verify-deps` exits 0 (`verify-deps` is a root script; pnpm checks `node_modules` against the lockfile before running it, and installs nothing) | no                  | always run |
+| dnsmasq                                 | `/etc/resolver/test` exists, `dnsmasq.conf` has `address=/.test/127.0.0.1`, `demo.test` resolves                                                                                               | yes                 | guarded    |
+| SSH key                                 | `~/.ssh/id_ed25519` exists, in a real folder                                                                                                                                                   | passphrase          | guarded    |
+| Login shell (last)                      | `dscl . -read ~ UserShell` shows fish                                                                                                                                                          | yes                 | guarded    |
+
+**Action:** _guarded_ steps run their action only when the check says it's needed, because the action asks for a password, is slow, or isn't safe to repeat (appending to `/etc/shells`). _Always run_ steps are cheap and safe to repeat, so the action runs every time and its exit code decides; their check is only for `setup check`'s report (Aaron, 2026-12-04, after asking whether checks are needed at all).
 
 `config.local.fish` has no step of its own any more: `chezmoi apply` creates it.
 
@@ -132,7 +138,7 @@ Proposed. Every step needs a check ("is this done?") as well as the action. `bre
 
 ### Cutover
 
-The runbook below is the cutover, the plan's last step. Before it: the whole branch is complete (layout, mise, the tool, the bootstrap) and green, and the old stow packages are deleted *on the branch* (the cleanup commit), because `stow -D` runs from `~/dotfiles` while it's still on `main`, before the merge.
+The runbook below is the cutover, the plan's last step. Before it: the whole branch is complete (layout, mise, the tool, the bootstrap) and green, and the old stow packages are deleted _on the branch_ (the cleanup commit), because `stow -D` runs from `~/dotfiles` while it's still on `main`, before the merge.
 
 - [x] Cleanup on `modernise` (2026-12-04): the old stow packages, `.stowrc`, `specs/.stow-local-ignore` and `home/.stow-local-ignore` deleted after checking all 80 tracked files had identical copies in `home/` (the `gwc` wrapper is the template); `.gitignore` tidied (the `ssh` lines, since `ssh/!config` was never valid negation, and the old `config.local.fish` path).
 - [ ] Re-copy `fish_plugins` and `lazy-lock.json` from `~/dotfiles` (`main`) into `home/` just before merging: Fisher and Lazy write to the old copies until the cutover.
@@ -236,7 +242,12 @@ Run in a terminal that's already open: between steps 2 and 7, new shells start w
 ### The tool
 
 - [ ] `setup check` reports every step in the table: done, missing or drifted. It changes nothing.
+- [ ] Spike, first slice (2026-12-04): `packages/setup/src/check.ts`, the five home-folder steps, tried on three fake homes (empty, set up, drifted). Reviewed (Aaron, 2026-12-04: "looks fine i'll give more feedback when i actually test"): the report wording is revisited after the cutover run. Reverse TDD done (2026-12-04): `--json` added for tests; 9 tests in `check.test.ts` (fake homes with `mkdtempDisposableSync`, real chezmoi applied into them) failed with the checks disabled and pass with the spike restored unchanged. They check states and key facts, not wording. They need `chezmoi` on the PATH: installed with Homebrew on 2026-12-04 (binary only, no `~/.config/chezmoi`, so nothing in `~` changed). `turbo.json` adds `home/**` to `setup#test` inputs, so an edit in `home/` reruns them instead of replaying the cache.
 - [ ] Every step has a check and an action; running again only does what's missing.
+- [x] Refactor the spike into `checks.ts`, the `Machine` port and real adapter (`machine.ts`) and the CLI (`check.ts`); the 9 CLI tests pass unchanged (2026-12-04).
+- [x] Machine-wide checks, test-first with the fake adapter (2026-12-04): Command Line Tools, Homebrew, Node, Brewfile, mise tools (`mise ls --global --missing`), Fisher plugins, pnpm, workspace dependencies (`verify-deps-before-run`), dnsmasq (resolver file, `.test` line, `demo.test` resolves). 15 tests in `checks.machine.test.ts` failed against a stub, then pass. `--only home|machine` keeps the CLI tests (real adapter) off the machine-wide checks.
+- [ ] `--debug`: a logging adapter that prints each call and its raw result.
+- [ ] `pnpm smoke`: the real adapter, read-only, checking each tool's output shape. First run at the cutover.
 - [ ] Each step shows its label, live elapsed time and latest output line; a log file keeps everything and its path is printed on failure.
 - [ ] After a failure: which steps finished, which failed, which didn't run.
 - [ ] Steps that may ask for a password run without a spinner, with the terminal handed to the command.
@@ -249,12 +260,13 @@ Run in a terminal that's already open: between steps 2 and 7, new shells start w
 
 ## Next
 
+- [ ] Spike the step runner with Effect when the action steps start, and compare with `gwc`'s (`specs/setup/effect-report.md`; Aaron, 2026-12-04: "use Effect lib for the stateful code if it helps").
 - [ ] The fresh-Mac trial (Open questions).
 - [ ] `install.sh` becomes the bootstrap or a wrapper; README install section rewritten.
 
 ## Later
 
-- Share the reporter and step runner with `gwc`, once the spike has settled this tool's design.
+- A shared `packages/cli-kit/` (reporter, step runner, output formatting) that `gwc` and this tool both depend on with `"workspace:*"` (Aaron, 2026-12-04: "interesting for much later"). Until then each tool keeps its own code (Decisions); revisit once both tools are stable and the duplicated parts are clear.
 - Secrets from a password manager through chezmoi templates, replacing secrets in `config.local.fish`.
 - Per-machine templates, if a second Mac (personal and work) needs different config.
 

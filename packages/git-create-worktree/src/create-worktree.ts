@@ -122,14 +122,19 @@ function hasBootstrapScript(worktreePath: string) {
 
 function startLog(logDir: string, branch: string) {
   mkdirSync(logDir, { recursive: true })
-  const stamp = new Date().toISOString().replaceAll(':', '-').replace(/\.\d+Z$/, '')
+  const stamp = new Date()
+    .toISOString()
+    .replaceAll(':', '-')
+    .replace(/\.\d+Z$/, '')
   const folder = branch.split('/').at(-1) ?? branch
   const logPath = join(logDir, `${stamp}-${folder}.log`)
   appendFileSync(logPath, `git-create-worktree: ${branch}\n`)
   return logPath
 }
 
-export async function createWorktree(options: CreateWorktreeOptions): Promise<CreateWorktreeResult> {
+export async function createWorktree(
+  options: CreateWorktreeOptions,
+): Promise<CreateWorktreeResult> {
   const { cwd, reporter } = options
   const started = performance.now()
 

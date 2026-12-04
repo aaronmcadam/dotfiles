@@ -76,7 +76,13 @@ describe('what a failed run reports as created', () => {
 
   test('when the fetch fails, nothing is listed', async () => {
     repos = await projectWithMainWorktree()
-    await git(repos.projectRoot, 'remote', 'set-url', 'origin', join(repos.outsideAnyRepo, 'gone.git'))
+    await git(
+      repos.projectRoot,
+      'remote',
+      'set-url',
+      'origin',
+      join(repos.outsideAnyRepo, 'gone.git'),
+    )
 
     const result = await createAddThing(false)
 

@@ -46,7 +46,8 @@ function clackReporter(verbose: boolean): Reporter {
           const latest = lines.at(-1)
           // Keep the line to the terminal width, so the spinner redraws in place.
           const room = (output.columns ?? 80) - plain.length - 8
-          const tail = latest === undefined || room < 10 ? '' : pc.dim(` · ${latest.slice(0, room)}`)
+          const tail =
+            latest === undefined || room < 10 ? '' : pc.dim(` · ${latest.slice(0, room)}`)
           return `${formatRunningStep({ ...step, elapsedMs }, pc.cyan)}${tail}`
         }
         current = spinner({ output })
@@ -83,8 +84,7 @@ function clackReporter(verbose: boolean): Reporter {
 
 function reportResult(result: CreateWorktreeResult) {
   if (result.ok) {
-    const upstream =
-      result.upstream.kind === 'pushed' ? result.upstream.ref : 'not pushed (-N)'
+    const upstream = result.upstream.kind === 'pushed' ? result.upstream.ref : 'not pushed (-N)'
     log.success(
       [
         `Path      ${result.worktreePath}`,
@@ -94,7 +94,10 @@ function reportResult(result: CreateWorktreeResult) {
       ].join('\n'),
       { output },
     )
-    outro(`${pc.green('✔ Ready for dev')} ${pc.dim('in')} ${pc.cyan(formatDuration(result.durationMs))}`, { output })
+    outro(
+      `${pc.green('✔ Ready for dev')} ${pc.dim('in')} ${pc.cyan(formatDuration(result.durationMs))}`,
+      { output },
+    )
     return
   }
   if (result.reason === 'unmet-preconditions') {
