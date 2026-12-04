@@ -76,26 +76,23 @@ New to this tool:
 
 ## Plan
 
-Written 2026-12-04, revised the same day for chezmoi and mise. The dotfiles move first, so the tool is written once, against chezmoi and mise. Then it follows the method for lifting a shell script into Node from the `gwc` rewrite, building the read-only `check` first.
+Written 2026-12-04, revised the same day for chezmoi and mise, and again for the order: **nothing changes on this Mac until the whole modernisation is built** (Aaron, 2026-12-04: "I will not even test this untill we've fully modernised"). Everything below happens on the `modernise` branch in `~/dotfiles-modernise`; `~/dotfiles` stays on `main`, with stow and asdf, until the last step. The tool follows the method for lifting a shell script into Node from the `gwc` rewrite, building the read-only `check` first.
 
 ```mermaid
 flowchart LR
-  L[home/ layout] --> D[chezmoi diff vs real ~]
-  D --> C[cutover]
-  C --> M[mise]
+  L[home/ layout] --> M[mise config]
   M --> S[spike: check]
   S --> A[do steps, test-first]
   A --> B[bootstrap.sh]
-  B --> W[switch over]
+  B --> C[cutover]
 ```
 
-1. **Build the `home/` layout** in `~/dotfiles-modernise`, from the stow packages. Nothing on the machine changes.
-2. **Preview the cutover** with `chezmoi diff` from the clone against the real `~`, until it shows only what's expected.
-3. **Cut over.** Merge to `main`, then in `~/dotfiles`: unstow, pull, `chezmoi apply`, and compare clean-shell snapshots from before and after.
-4. **Swap asdf for mise**, again checked with the snapshot.
-5. **Spike `setup check` only.** One file, inline, no abstractions. Each step answers "is this done?" against this machine, and the run prints a report.
-6. **Add the action steps, one slice at a time, test-first.** List each slice's tests in plain words, agree them, see them fail, then write the code. Homebrew and Xcode steps are checked by hand. Then reverse TDD for the spike's code: keep a copy, disable it, write the tests, see them fail, restore it.
-7. **Write `bootstrap.sh`** (about 20 lines: Command Line Tools, Homebrew, `brew shellenv`, `brew install node`, pnpm's installer, `pnpm install`, hand over) **and switch over.** `install.sh` becomes the bootstrap or a wrapper, the README's install section is rewritten, and the old script stays in git history. The fresh-Mac trial follows when there's a Mac to run it on (Open questions).
+1. **Build the `home/` layout** from the stow packages, checked with `chezmoi diff` from the clone against the real `~` (read-only). Done; the old packages are deleted on the branch.
+2. **Swap asdf for mise in the config:** mise's activation in `main.fish`, the Brewfile, and `home/dot_tool-versions` and the asdf lines removed. Checked by reading and with the preview; mise isn't run on this Mac yet.
+3. **Spike `setup check` only.** One file, inline, no abstractions. Each step answers "is this done?" and the run prints a report. Built against a fake home folder in a temporary directory.
+4. **Add the action steps, one slice at a time, test-first.** List each slice's tests in plain words, agree them, see them fail, then write the code. Tests run against fake home folders; Homebrew and Xcode steps are checked by hand at the cutover. Then reverse TDD for the spike's code: keep a copy, disable it, write the tests, see them fail, restore it.
+5. **Write `bootstrap.sh`** (about 20 lines: Command Line Tools, Homebrew, `brew shellenv`, `brew install node`, pnpm's installer, `pnpm install`, hand over) and replace `install.sh` with it; rewrite the README's install section. `install.sh` is broken on the branch until then, which is fine because nothing runs it.
+6. **Cut over, once.** Merge to `main` and run the runbook (Cutover, below) on this Mac, or the finished tool if it covers those steps by then; compare clean-shell snapshots from before and after. The fresh-Mac trial follows when there's a Mac to run it on (Open questions).
 
 ## Steps and their checks
 
@@ -135,7 +132,7 @@ Proposed. Every step needs a check ("is this done?") as well as the action. `bre
 
 ### Cutover
 
-The runbook below is the cutover. Before it: the branch is complete and green, and the old stow packages are deleted *on the branch* (the cleanup commit), because `stow -D` runs from `~/dotfiles` while it's still on `main`, before the merge.
+The runbook below is the cutover, the plan's last step. Before it: the whole branch is complete (layout, mise, the tool, the bootstrap) and green, and the old stow packages are deleted *on the branch* (the cleanup commit), because `stow -D` runs from `~/dotfiles` while it's still on `main`, before the merge.
 
 - [x] Cleanup on `modernise` (2026-12-04): the old stow packages, `.stowrc`, `specs/.stow-local-ignore` and `home/.stow-local-ignore` deleted after checking all 80 tracked files had identical copies in `home/` (the `gwc` wrapper is the template); `.gitignore` tidied (the `ssh` lines, since `ssh/!config` was never valid negation, and the old `config.local.fish` path).
 - [ ] Re-copy `fish_plugins` and `lazy-lock.json` from `~/dotfiles` (`main`) into `home/` just before merging: Fisher and Lazy write to the old copies until the cutover.
@@ -232,9 +229,9 @@ Run in a terminal that's already open: between steps 2 and 7, new shells start w
 
 ### mise
 
-- [ ] Brewfile: `mise` in, `asdf` out. `main.fish`: mise's activation in place of the asdf lines.
+- [x] Brewfile: `mise` in, `asdf` out; `main.fish`: `mise activate fish` (by Homebrew's full path, after the `PATH` lines) in place of the asdf lines; `home/dot_tool-versions` deleted (2026-12-04).
 - [x] `home/dot_config/mise/config.toml` with the exact versions from `.tool-versions` and `pin = true` (2026-12-04).
-- [ ] `mise install` installs every tool in it; clean-shell snapshot shows the same versions on `PATH`; then `home/dot_tool-versions` and the `asdf/` package go.
+- [ ] At the cutover: `mise install` installs every tool in the config, and the clean-shell snapshot shows the same versions on `PATH` as asdf's. `~/.asdf` and `brew uninstall asdf` after that.
 
 ### The tool
 

@@ -1,12 +1,10 @@
-# ASDF first
-set -gx ASDF_DIR $HOME/.asdf
-test -f $ASDF_DIR/asdf.fish; and source $ASDF_DIR/asdf.fish
-
 # Use fish_add_path for idempotent, de-duplicated PATH
-# Prepend shims/bin, then append Homebrew and others once
-fish_add_path --prepend $ASDF_DIR/shims $ASDF_DIR/bin
 fish_add_path /opt/homebrew/bin /opt/homebrew/sbin
 fish_add_path $HOME/bin $HOME/.local/share/bob/nvim-bin
+
+# mise: language versions from ~/.config/mise/config.toml. Activation puts
+# them ahead of Homebrew's on PATH, and switches them per project.
+test -x /opt/homebrew/bin/mise; and /opt/homebrew/bin/mise activate fish | source
 
 set -gx SHELL "/opt/homebrew/bin/fish"
 
