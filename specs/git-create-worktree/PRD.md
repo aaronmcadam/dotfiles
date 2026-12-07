@@ -115,6 +115,7 @@ Checked by hand only, by decision: the Clack drawing, what `-v` shows, colour wi
   - _Cost:_ that runs Node on every new shell, about 50–100ms. zoxide and starship are compiled, so they don't pay it. The usual fix is to write the output to a file once and `source` the file, regenerating it when the tool changes.
 - **A clear error on an old Node.** A version check at the start of `cli.ts` that names the Node it found and the version it needs, instead of the syntax error an older Node gives on `.ts` files.
 - **A cleanup command for a stopped run.** For example `gwc clean <name>`: removes the worktree, its local branch and its remote branch, the same things the failure summary lists. It works even when the run ended without a summary, as with a Ctrl-C in a terminal today, because each step records what it created to a state file as it goes (for example in the shared `.git` folder), and the cleanup command reads that file. Deleting the remote branch reaches GitLab, so the command shows what it will delete and asks first. With `gwc.config.ts`, hooks that reported items with `created()` get cleaned up too.
+- **Support existing branches** (Aaron, 2026-12-07): create a worktree for a branch that already exists, instead of stopping. To break down later.
 - **Automatic undo.** On failure, the tool runs the undo commands itself, once the printed commands have proved right in use.
 
 ## Later

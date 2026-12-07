@@ -22,6 +22,8 @@ Started 2026-12-07 (Aaron offered a glossary after "result", "outcome" and "mach
 - **Interactive command:** a command run with `{ interactive: true }`, because it may ask for a password (the Homebrew installer, `sudo`, `chsh`). It gets the real terminal: its output isn't captured, and the runner reports `interactive-started` and `interactive-finished` around it so the display can step aside. Names chosen over "handed-over" and "handed-back", which described the mechanism, not what's happening (Aaron, 2026-12-07).
 - **Reporter:** the function that receives events: the Clack display in the CLI (slice 8, not built yet), a recorder in tests.
 - **Account:** each step's status at the end of a run that stopped early: finished, skipped, failed, cancelled or not run.
+- **Password:** the first step: `sudo -v`, run as an interactive command so the password is typed once. It always asks, even on a rerun with nothing to do (Aaron, 2026-12-07: always ask; improve it later if need be).
+- **sudo keep-alive:** `sudo -n -v` every minute after "Password", for the rest of `setup()`, so `sudo`'s cached password doesn't run out mid-run; `-n` never prompts. A failed refresh is logged and the run carries on.
 - **Log file:** every event of a run, one timestamped line each, in `~/.local/state/dotfiles-setup/logs/`.
 - **Cancelled:** stopped by Ctrl-C (the run's signal aborted); the running command is killed and later steps don't run.
 

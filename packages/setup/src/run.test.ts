@@ -84,6 +84,19 @@ describe('step', () => {
   })
 })
 
+describe('log', () => {
+  test('writes a timestamped line to the log file, and reports nothing', async () => {
+    const { run, events, logFile } = startRun([])
+
+    run.log('sudo keep-alive: sudo -n -v exited with 1')
+
+    expect(readFileSync(logFile, 'utf8')).toMatch(
+      /^\S+ sudo keep-alive: sudo -n -v exited with 1\n$/,
+    )
+    expect(events).toEqual([])
+  })
+})
+
 describe('output', () => {
   test('each line a step outputs reaches the reporter', async () => {
     const { run, events } = startRun(['Brewfile'])

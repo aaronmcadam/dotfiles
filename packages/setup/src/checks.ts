@@ -163,39 +163,14 @@ export async function systemChecks(system: System, options: SystemCheckOptions):
   if (!hasBrew) {
     results.push({ step: 'Brewfile', state: 'skipped', detail: 'needs Homebrew' })
   } else {
-    const bundle = await system.run(brew, [
-      'bundle',
-      'check',
-      '--file',
-      join(source, 'brew/Brewfile'),
-    ])
-    results.push(
-      bundle.exitCode === 0
-        ? { step: 'Brewfile', state: 'done', detail: output(bundle) }
-        : { step: 'Brewfile', state: 'missing', detail: output(bundle) },
-    )
+    results.push(await checkBrewfile(system, { source, brew }))
   }
 
   // mise tools
   if (!system.exists(mise)) {
     results.push({ step: 'mise tools', state: 'skipped', detail: 'needs mise (Brewfile)' })
   } else {
-    const missing = await system.run(mise, ['ls', '--global', '--missing'])
-    const tools = missing.stdout
-      .split('\n')
-      .filter(Boolean)
-      .map((l) => l.trim().split(/\s+/).slice(0, 2).join('@'))
-    results.push(
-      missing.exitCode !== 0
-        ? { step: 'mise tools', state: 'drifted', detail: `mise ls failed: ${output(missing)}` }
-        : tools.length === 0
-          ? {
-              step: 'mise tools',
-              state: 'done',
-              detail: 'every tool in the global config is installed',
-            }
-          : { step: 'mise tools', state: 'missing', detail: `not installed: ${tools.join(', ')}` },
-    )
+    results.push(await checkMiseTools(system, { mise }))
   }
 
   // Fisher plugins
@@ -266,27 +241,64 @@ export async function systemChecks(system: System, options: SystemCheckOptions):
     )
   }
 
-  // dnsmasq: .test names resolve to this Mac
-  const problems: string[] = []
-  if (!system.exists('/etc/resolver/test')) {
-    problems.push('no /etc/resolver/test')
+  results.push(await checkDnsmasq(system))
+
+  return results
+}
+
+export function brewfilePath(source: string) {
+  return join(source, 'brew/Brewfile')
+}
+
+// Needs Homebrew.
+export async function checkBrewfile(
+  system: System,
+  { source, brew }: { source: string; brew: string },
+): Promise<Result> {
+  const bundle = await system.run(brew, ['bundle', 'check', '--file', brewfilePath(source)])
+  const detail = (bundle.stdout + bundle.stderr).trim()
+  return bundle.exitCode === 0
+    ? { step: 'Brewfile', state: 'done', detail }
+    : { step: 'Brewfile', state: 'missing', detail }
+}
+
+// Needs mise (Brewfile).
+export async function checkMiseTools(system: System, { mise }: { mise: string }): Promise<Result> {
+  const missing = await system.run(mise, ['ls', '--global', '--missing'])
+  const tools = missing.stdout
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => l.trim().split(/\s+/).slice(0, 2).join('@'))
+  if (missing.exitCode !== 0) {
+    const detail = (missing.stdout + missing.stderr).trim()
+    return { step: 'mise tools', state: 'drifted', detail: `mise ls failed: ${detail}` }
   }
-  const dnsmasqConf = '/opt/homebrew/etc/dnsmasq.conf'
-  if (!(system.read(dnsmasqConf) ?? '').includes('address=/.test/127.0.0.1')) {
-    problems.push(`${dnsmasqConf} has no address=/.test/127.0.0.1`)
+  return tools.length === 0
+    ? { step: 'mise tools', state: 'done', detail: 'every tool in the global config is installed' }
+    : { step: 'mise tools', state: 'missing', detail: `not installed: ${tools.join(', ')}` }
+}
+
+export const dnsmasqConf = '/opt/homebrew/etc/dnsmasq.conf'
+export const dnsmasqLine = 'address=/.test/127.0.0.1'
+export const testResolver = '/etc/resolver/test'
+
+// dnsmasq: .test names resolve to this Mac
+export async function checkDnsmasq(system: System): Promise<Result> {
+  const problems: string[] = []
+  if (!system.exists(testResolver)) {
+    problems.push(`no ${testResolver}`)
+  }
+  if (!(system.read(dnsmasqConf) ?? '').includes(dnsmasqLine)) {
+    problems.push(`${dnsmasqConf} has no ${dnsmasqLine}`)
   }
   if (!(await system.resolves('demo.test'))) {
     problems.push("demo.test doesn't resolve")
   }
-  results.push(
-    problems.length === 0
-      ? { step: 'dnsmasq', state: 'done', detail: '.test names resolve' }
-      : {
-          step: 'dnsmasq',
-          state: problems.length === 3 ? 'missing' : 'drifted',
-          detail: problems.join('; '),
-        },
-  )
-
-  return results
+  return problems.length === 0
+    ? { step: 'dnsmasq', state: 'done', detail: '.test names resolve' }
+    : {
+        step: 'dnsmasq',
+        state: problems.length === 3 ? 'missing' : 'drifted',
+        detail: problems.join('; '),
+      }
 }

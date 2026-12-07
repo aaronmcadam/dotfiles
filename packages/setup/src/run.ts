@@ -65,8 +65,11 @@ export type RunOptions = {
 
 export function createRun({ labels, reporter: reportToUser, logFile, system, signal }: RunOptions) {
   mkdirSync(dirname(logFile), { recursive: true })
+  const writeLog = (line: string) => {
+    appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`)
+  }
   const reporter = (event: RunEvent) => {
-    appendFileSync(logFile, `${new Date().toISOString()} ${logLine(event)}\n`)
+    writeLog(logLine(event))
     reportToUser(event)
   }
   const statuses = new Map<string, StepStatus>(labels.map((label) => [label, 'not run']))
@@ -133,6 +136,11 @@ export function createRun({ labels, reporter: reportToUser, logFile, system, sig
           message: error instanceof Error ? error.message : String(error),
         })
       }
+    },
+
+    // A line for the log file only, from outside any step.
+    log(line: string): void {
+      writeLog(line)
     },
 
     result(): RunResult {

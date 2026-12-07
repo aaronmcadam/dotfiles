@@ -34,7 +34,7 @@ export function fakeSystem(answers: FakeAnswers = {}): System & { calls: string[
       }
       return { exitCode: result.exitCode }
     },
-    exists: (path) => path in files || (answers.links ?? []).includes(path),
+    exists: (path) => files[path] !== undefined || (answers.links ?? []).includes(path),
     isLink: (path) => (answers.links ?? []).includes(path),
     read: (path) => files[path],
     write(path, text) {
