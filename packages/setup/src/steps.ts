@@ -1,4 +1,4 @@
-// `setup`'s steps, in order: each is its command, as in the old install.sh.
+// `setup`'s steps, in order: each is its command, as in the old install script.
 // A step has an inline guard only where its tool can't skip what's already
 // done; `setup check` reports the result separately.
 import { basename, join } from 'node:path'
@@ -17,6 +17,7 @@ export const setupSteps = [
   'Password',
   'SSH key',
   'Brewfile',
+  'Neovim',
   'chezmoi config',
   'Dotfiles',
   'mise tools',
@@ -28,6 +29,7 @@ export const setupSteps = [
 
 const brew = '/opt/homebrew/bin/brew'
 const mise = '/opt/homebrew/bin/mise'
+const bob = '/opt/homebrew/bin/bob'
 // Fisher's install script, from its README.
 const fisherScript =
   'https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish'
@@ -82,6 +84,12 @@ async function setupAfterPassword(run: Run, system: System, options: SetupOption
   // Installs chezmoi, mise and fish; skips what's installed.
   await run.step('Brewfile', async ({ exec }) => {
     await exec(brew, ['bundle', '--file', join(source, 'brew/Brewfile')])
+  })
+
+  // bob (from the Brewfile) installs Neovim's stable release, if it isn't
+  // already, and makes it the one on PATH (main.fish adds bob's nvim-bin).
+  await run.step('Neovim', async ({ exec }) => {
+    await exec(bob, ['use', 'stable'])
   })
 
   await homeFolderSteps(run, system, options)

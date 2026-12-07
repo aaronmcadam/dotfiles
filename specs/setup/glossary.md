@@ -17,6 +17,8 @@ Started 2026-12-07 (Aaron offered a glossary after "result", "outcome" and "mach
 - **Step:** one named piece of setup, such as "Homebrew" or "Brewfile": a callback passed to `run.step()`, with its commands written in order.
 - **Run:** one go through the steps, created by `createRun()`. It stops at the first failed step or on Ctrl-C.
 - **Step runner:** `run.ts`, the code that runs steps and keeps track of them: events, the log file, the account.
+- **Bootstrap:** `bootstrap.sh`, the bash script that runs before Node exists (Command Line Tools, the clone, Homebrew, Node, pnpm, the workspace's dependencies), then hands over to `setup`.
+- **Dry run:** `setup --dry-run`, run through `dryRunSystem`: reads go to the Mac, commands and writes are printed (`would run:`, `would write:`) instead of made.
 - **Already done:** what a step returns when there's nothing to do; it's reported as skipped.
 - **Event:** what the runner reports as it goes (`RunEvent`): started, output, skipped, finished, failed, cancelled, interactive-started, interactive-finished.
 - **Interactive command:** a command run with `{ interactive: true }`, because it may ask for a password (the Homebrew installer, `sudo`, `chsh`). It gets the real terminal: its output isn't captured, and the runner reports `interactive-started` and `interactive-finished` around it so the display can step aside. Names chosen over "handed-over" and "handed-back", which described the mechanism, not what's happening (Aaron, 2026-12-07).

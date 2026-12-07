@@ -27,6 +27,7 @@ const configDone = 'sourceDir = "/Users/someone/dotfiles"\nmode = "symlink"\n'
 const runsOk = {
   'sudo -v': {},
   [bundleInstall]: {},
+  '/opt/homebrew/bin/bob use stable': {},
   'chezmoi apply --no-tty': {},
   [miseInstall]: {},
   '/opt/homebrew/bin/fish -c type -q fisher; or curl -sL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source; and fisher update':

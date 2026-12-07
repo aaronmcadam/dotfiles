@@ -4,15 +4,25 @@ TypeScript development with neovim.
 
 ## Installation
 
-Run specific parts of the setup:
+On a fresh Mac, one command. It installs the Command Line Tools (then asks you to run it again), clones this repo into `~/dotfiles`, installs Homebrew, Node and pnpm, then hands over to `setup`:
 
 ```bash
-./install.sh          # show available commands
-./install.sh all      # full installation
-./install.sh brew     # install Homebrew and apps
-./install.sh fish     # configure Fish shell + Fisher plugins
-./install.sh stow     # link dotfiles with stow
-./install.sh asdf     # install asdf plugins and languages
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/aaronmcadam/dotfiles/main/bootstrap.sh)"
+```
+
+`setup` asks for your password once, then the new SSH key's passphrase, and can be left to finish. Afterwards, add the key to GitHub.
+
+On a Mac that's already set up, run either from the repo. Both are safe to repeat:
+
+```bash
+~/dotfiles/bootstrap.sh            # everything again; only what's missing changes
+~/dotfiles/bootstrap.sh --dry-run  # print what setup would do; change nothing
+```
+
+`setup check` reports which steps are done, without changing anything:
+
+```bash
+node ~/dotfiles/packages/setup/src/check.ts
 ```
 
 ### Notes

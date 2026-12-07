@@ -2,6 +2,11 @@
 fish_add_path /opt/homebrew/bin /opt/homebrew/sbin
 fish_add_path $HOME/bin $HOME/.local/share/bob/nvim-bin
 
+# pnpm, from its own installer. Here rather than in the installer's block in
+# config.fish: on a fresh Mac it runs under zsh and writes zsh's config instead.
+set -gx PNPM_HOME $HOME/Library/pnpm
+fish_add_path $PNPM_HOME/bin
+
 # mise: language versions from ~/.config/mise/config.toml. Activation puts
 # them ahead of Homebrew's on PATH, and switches them per project.
 test -x /opt/homebrew/bin/mise; and /opt/homebrew/bin/mise activate fish | source
