@@ -2,7 +2,7 @@
 // through unchanged and logged with what came back.
 import { describe, expect, test } from 'vitest'
 import { fakeSystem } from './fake-system.ts'
-import { loggingSystem, macSystem } from './system.ts'
+import { dryRunSystem, loggingSystem, macSystem } from './system.ts'
 
 function logged() {
   const lines: string[] = []
@@ -119,4 +119,39 @@ describe('macSystem.exec', () => {
       expect(lines).toEqual(['no input'])
     },
   )
+})
+
+describe('dryRunSystem', () => {
+  test('a command is printed, not run, and reported as having succeeded', async () => {
+    const { lines, log } = logged()
+    const inner = fakeSystem()
+    const system = dryRunSystem(inner, log)
+
+    const result = await system.exec('brew', ['bundle', '--file', 'Brewfile'], { onLine: () => {} })
+
+    expect(result.exitCode).toBe(0)
+    expect(inner.calls).toEqual([])
+    expect(lines).toEqual(['would run:   brew bundle --file Brewfile'])
+  })
+
+  test('a write is printed, not made', () => {
+    const { lines, log } = logged()
+    const system = dryRunSystem(fakeSystem(), log)
+
+    system.write('/home/.config/chezmoi/chezmoi.toml', 'mode = "symlink"\n')
+
+    expect(system.read('/home/.config/chezmoi/chezmoi.toml')).toBeUndefined()
+    expect(lines).toEqual(['would write: /home/.config/chezmoi/chezmoi.toml'])
+  })
+
+  test('reads go through to the system, so steps see its real state', () => {
+    const system = dryRunSystem(
+      fakeSystem({ files: { '/etc/shells': '/bin/zsh\n' }, links: ['/home/.ssh'] }),
+      () => {},
+    )
+
+    expect(system.read('/etc/shells')).toBe('/bin/zsh\n')
+    expect(system.exists('/etc/shells')).toBe(true)
+    expect(system.isLink('/home/.ssh')).toBe(true)
+  })
 })

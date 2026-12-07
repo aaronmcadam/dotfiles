@@ -125,3 +125,20 @@ export function loggingSystem(inner: System, log: (line: string) => void): Syste
     },
   }
 }
+
+// The adapter behind `setup --dry-run`: reads go through, so each step's
+// guard sees the real state; commands and writes are printed instead, and a
+// command is reported as having succeeded. Steps run through `exec`; `run` is
+// for reading (the checks), so it goes through too.
+export function dryRunSystem(inner: System, log: (line: string) => void): System {
+  return {
+    ...inner,
+    async exec(command, args) {
+      log(`would run:   ${[command, ...args].join(' ')}`)
+      return { exitCode: 0 }
+    },
+    write(path) {
+      log(`would write: ${path}`)
+    },
+  }
+}
