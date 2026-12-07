@@ -1,0 +1,122 @@
+// The logging adapter behind `--debug`: every call to the system is passed
+// through unchanged and logged with what came back.
+import { describe, expect, test } from 'vitest'
+import { fakeSystem } from './fake-system.ts'
+import { loggingSystem, macSystem } from './system.ts'
+
+function logged() {
+  const lines: string[] = []
+  return { lines, log: (line: string) => lines.push(line) }
+}
+
+describe('loggingSystem', () => {
+  test('a write is logged and passed through, so the file can be read back', () => {
+    const { lines, log } = logged()
+    const system = loggingSystem(fakeSystem(), log)
+
+    system.write('/home/.config/chezmoi/chezmoi.toml', 'mode = "symlink"\n')
+
+    expect(system.read('/home/.config/chezmoi/chezmoi.toml')).toBe('mode = "symlink"\n')
+    expect(lines[0]).toContain('write    /home/.config/chezmoi/chezmoi.toml')
+  })
+
+  test('a streamed command is logged with its exit code, and its lines are passed through', async () => {
+    const { lines, log } = logged()
+    const system = loggingSystem(
+      fakeSystem({ runs: { 'brew bundle': { exitCode: 1, stdout: 'Installing fish\n' } } }),
+      log,
+    )
+    const output: string[] = []
+
+    const result = await system.exec('brew', ['bundle'], { onLine: (line) => output.push(line) })
+
+    expect(result.exitCode).toBe(1)
+    expect(output).toEqual(['Installing fish'])
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain('brew bundle')
+    expect(lines[0]).toContain('exit 1')
+  })
+
+  test('a command is logged with its exit code and output, and its result is passed through', async () => {
+    const { lines, log } = logged()
+    const system = loggingSystem(
+      fakeSystem({
+        runs: { 'brew bundle check': { exitCode: 1, stdout: "brew bundle can't satisfy\n" } },
+      }),
+      log,
+    )
+
+    const result = await system.run('brew', ['bundle', 'check'])
+
+    expect(result.exitCode).toBe(1)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain('brew bundle check')
+    expect(lines[0]).toContain('exit 1')
+    expect(lines[0]).toContain("brew bundle can't satisfy")
+  })
+
+  test('file checks are logged with their answer', async () => {
+    const { lines, log } = logged()
+    const system = loggingSystem(
+      fakeSystem({ files: { '/opt/homebrew/bin/brew': '', '/etc/shells': '/bin/zsh\n' } }),
+      log,
+    )
+
+    expect(system.exists('/opt/homebrew/bin/brew')).toBe(true)
+    expect(system.isLink('/Users/someone/.ssh')).toBe(false)
+    expect(system.read('/etc/shells')).toBe('/bin/zsh\n')
+    expect(system.read('/nowhere')).toBeUndefined()
+
+    expect(lines).toEqual([
+      expect.stringMatching(/exists.*\/opt\/homebrew\/bin\/brew.*yes/),
+      expect.stringMatching(/link.*\/Users\/someone\/\.ssh.*no/),
+      expect.stringMatching(/read.*\/etc\/shells.*1 line/),
+      expect.stringMatching(/read.*\/nowhere.*missing/),
+    ])
+  })
+
+  test('a DNS lookup is logged with its answer', async () => {
+    const { lines, log } = logged()
+    const system = loggingSystem(fakeSystem({ hosts: [] }), log)
+
+    expect(await system.resolves('demo.test')).toBe(false)
+
+    expect(lines).toEqual([expect.stringMatching(/resolves.*demo\.test.*no/)])
+  })
+})
+
+describe('macSystem.exec', () => {
+  test('an interactive command writes to the terminal, not to onLine, and its exit code comes back', async () => {
+    const lines: string[] = []
+
+    const result = await macSystem.exec(
+      process.execPath,
+      ['-e', "console.log('(printed by the interactive exec test)'); process.exit(3)"],
+      { onLine: (line) => lines.push(line), interactive: true },
+    )
+
+    expect(result.exitCode).toBe(3)
+    expect(lines).toEqual([])
+  })
+  // A command that waits for input would otherwise hang under the spinner,
+  // as `chezmoi apply --no-tty` does when a file has changed.
+  test(
+    'a command that reads input gets none, so it ends instead of waiting',
+    { timeout: 3000 },
+    async () => {
+      const lines: string[] = []
+
+      const result = await macSystem.exec(
+        process.execPath,
+        [
+          '-e',
+          "process.stdin.on('data', () => {}); process.stdin.on('end', () => console.log('no input'))",
+        ],
+        { onLine: (line) => lines.push(line) },
+      )
+
+      expect(result.exitCode).toBe(0)
+      expect(lines).toEqual(['no input'])
+    },
+  )
+})

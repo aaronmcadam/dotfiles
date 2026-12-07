@@ -60,7 +60,7 @@ XState models which state the run is in. It doesn't stop the running `brew` proc
 
 ## Proposal
 
-1. Keep `check` as plain async functions behind the `Machine` port.
+1. Keep `check` as plain async functions behind the `System` port.
 2. Only if the plain runner grows branches (see the PRD): build the same runner three ways: plain (`gwc`-style), Effect, XState. The runner: ordered steps, stop on failure, the account, Ctrl-C, a step that hands over the terminal for a password.
 3. Compare on: how Ctrl-C cleanup reads, how the failure account reads, how the tests read (and whether generated paths find a case the hand-written tests missed), and lines of code.
 4. Revisit sooner if the runner's requirements grow branches: step dependencies, retries or resuming.

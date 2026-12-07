@@ -15,6 +15,7 @@ Instructions for working in this repo. `home/CLAUDE.md` is different: it's the g
 - Edit tracked config in `home/`, not in `~`. For a real-file copy edited in `~`, run `chezmoi re-add <file>`.
 - Check with `chezmoi diff` and `chezmoi status` (both read-only) before and after a change. Never `chezmoi apply --force`, and never answer chezmoi's "has changed since chezmoi last wrote it" prompt without finding out why (README recipe).
 - The repo is public: no work terms or secrets in any file, including specs, examples and test fixtures (see Work terms).
+- Before naming a concept in the setup tool, check `specs/setup/glossary.md`: one name per concept. Add the term once a name is settled.
 - Keep `specs/setup/lessons-report.md` up to date: when something goes wrong or surprises us, or Aaron corrects the approach, add a dated entry (what happened, then the lesson) in the same turn.
 - `~/.config/fish/config.local.fish` holds secrets: never print it. `~/.config/fish/config.fish` is host-only and left to installers.
 - Verify shell config changes with a clean-fish snapshot before and after (README, "when a tool rewrites a managed file", step 4).

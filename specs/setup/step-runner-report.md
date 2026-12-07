@@ -7,9 +7,9 @@ Written 2026-12-04, while planning the step runner. Aaron asked me not to copy `
 One plain function that reads top to bottom, with the commands written in it. A `step()` helper does the repetitive parts: the label and elapsed time, events for the Clack reporter, the log file, stopping at the first failure, and the account (finished, failed, not run).
 
 ```ts
-export async function setup(run: Run, machine: Machine, source: string) {
+export async function setup(run: Run, system: System, source: string) {
   await run.step('Homebrew', async () => {
-    if (machine.exists('/opt/homebrew/bin/brew')) {
+    if (system.exists('/opt/homebrew/bin/brew')) {
       return 'already done'
     }
     await run.exec('/bin/bash', ['-c', INSTALL_HOMEBREW], { interactive: true })
@@ -59,7 +59,7 @@ With declarative steps, `check` runs only each step's `done` (report), and `setu
 
 ```ts
 // Sketch, not built.
-for await (const event of run(steps, machine, { signal })) {
+for await (const event of run(steps, system, { signal })) {
   draw(event) // the CLI, with Clack; a test collects events into an array
 }
 ```

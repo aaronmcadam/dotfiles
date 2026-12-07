@@ -1,18 +1,18 @@
 // The smoke script's logic: run each real command the checks call and confirm
 // its output still has the shape the checks (and their fakes) assume.
 import { join } from 'node:path'
-import type { Machine, RunResult } from './machine.ts'
+import type { System, CommandResult } from './system.ts'
 
 export type Shape = { tool: string; state: 'ok' | 'unexpected' | 'not installed'; detail: string }
 
 export async function shapes(
-  machine: Machine,
+  system: System,
   options: { home: string; source: string },
 ): Promise<Shape[]> {
   const { home, source } = options
   const pnpm = join(home, 'Library/pnpm/bin/pnpm')
   const lines = (text: string) => text.split('\n').filter((l) => l.trim() !== '')
-  const raw = (r: RunResult) =>
+  const raw = (r: CommandResult) =>
     `exit ${r.exitCode}: ${(r.stdout + r.stderr).trim() || '(no output)'}`
 
   // Each probe: the exact command a check runs, and what its output must look like.
@@ -21,7 +21,7 @@ export async function shapes(
     command: string
     args: string[]
     env?: Record<string, string>
-    fits: (r: RunResult) => boolean
+    fits: (r: CommandResult) => boolean
   }[] = [
     {
       tool: 'xcode-select',
@@ -76,7 +76,7 @@ export async function shapes(
 
   const results: Shape[] = []
   for (const probe of probes) {
-    const result = await machine.run(probe.command, probe.args, { env: probe.env })
+    const result = await system.run(probe.command, probe.args, { env: probe.env })
     if (result.exitCode === 127) {
       results.push({
         tool: probe.tool,

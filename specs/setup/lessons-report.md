@@ -16,15 +16,18 @@ Each entry: what happened, then the lesson.
 - **oxfmt rewrites markdown** (2026-12-04): aligns tables, writes `*x*` as `_x_`, leaves prose wrapping alone. Scripted edits that matched the old text then failed. Lesson: after `pnpm format`, reread a file before editing it again.
 - **pnpm has a read-only dependency check** (2026-12-04): `--config.verify-deps-before-run=error` exits 1 when `node_modules` doesn't match the lockfile and installs nothing. Tested on a throwaway workspace first. Lesson: search a tool's settings for a read-only mode before writing a check by hand.
 - **TypeScript 7 still recommends `nodenext`** (2026-12-04); only `node10` and `classic` were removed. Lesson: check the release notes before acting on a remembered warning.
-- **`node:vfs` can't fake the Mac** (2026-12-04): it's in-process only, so the real `chezmoi` or `brew` never see it. Lesson: fake at the port (the `Machine` adapter), not the file system.
+- **`node:vfs` can't fake the Mac** (2026-12-04): it's in-process only, so the real `chezmoi` or `brew` never see it. Lesson: fake at the port (the `System` adapter), not the file system.
 - **A rollback command nearly deleted `config.local.fish`** and broke on names with spaces (2026-12-04, caught in review). Lesson: exclude secrets files by name, and use NUL-separated lists for anything that deletes.
 - **Listr2 can't hand the terminal to a password prompt** (2026-12-04, from its docs): it takes over stdout, and Ctrl-C always exits with 127. Lesson: for `sudo`, `chsh` and the Homebrew installer, a plain loop with the terminal handed over stays in our control.
 - **Turborepo runs any language** through a `package.json` wrapper (2026-12-04, from its docs clone); native support is experimental and only for Go, Rust and Python.
+- **macOS `sed` has no `\b` word boundary** (2026-12-07): a rename with `sed -i '' 's/\bX\b/Y/g'` changed nothing and reported no error. Lesson: use `perl -pi -e` for word-boundary replacements, and grep afterwards.
+- **A prompt can hide behind a spinner two ways** (2026-12-07, tried on a throwaway fake home): `chezmoi apply` asks before overwriting a file changed since it last wrote it. Without `--no-tty` it opens `/dev/tty`, so in a real terminal it would ask under the spinner; with `--no-tty` it reads stdin, and tinyexec leaves stdin open, so it waited forever. Lesson: non-interactive commands get no stdin (`stdio: ['ignore', …]`), so a prompt fails at once, and tools that open the terminal themselves need their no-terminal flag.
 
 ## Testing
 
 - **A test that fails because the module doesn't exist proves little** (2026-12-04, step runner slice 1). Lesson: add an empty stub first, so the test fails on the behaviour it describes.
-- **Real tools on fake homes catch what fakes miss** (2026-12-04): the CLI tests run real chezmoi with `HOME` set to a temp folder; the machine-wide checks use the fake adapter. Real-tool drift is left to `pnpm smoke` and `--debug`, first run at the cutover.
+- **Real tools on fake homes catch what fakes miss** (2026-12-04): the CLI tests run real chezmoi with `HOME` set to a temp folder; the system-wide checks use the fake adapter. Real-tool drift is left to `pnpm smoke` and `--debug`, first run at the cutover.
+- **A method added to satisfy a type can skip the wrapper's job** (2026-12-07): adding `exec` to `System`, I gave `loggingSystem` a pass-through that logged nothing, and only listed it as a gap. Aaron: a logging machine that doesn't log? Lesson: when a new method lands on a wrapper, it does what the wrapper is for, with a test, in the same change.
 
 ## Working together
 

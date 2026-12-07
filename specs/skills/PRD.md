@@ -15,6 +15,7 @@ Written 2026-12-04. A plan, not built. Covers the stack as a whole and its first
 - **A skill moves in once it has settled** after some use (2026-11-27). Prompts to move: a second machine, or wanting the skill outside work.
 - **`/break` is the first skill** (Aaron, 2026-12-04): agnostic from the start, so nothing to scrub.
 - **The public-safe check covers the whole dotfiles repo,** not only azstack (Aaron, 2026-12-04): any tracked file can leak a work name, as the specs and test fixtures did on 2026-12-04. The local list of forbidden names needs keeping up to date.
+- **azstack lives in `skills/` at the repo root** (Aaron, 2026-12-07), beside `packages/` and `specs/`, not in `home/`. chezmoi applies only `home/`, so how the skills reach `~/.claude/skills/` (a chezmoi symlink, the setup tool, or a plugin install) is still to decide.
 
 ## What blocks a skill from moving in
 
@@ -33,7 +34,7 @@ The `modernise` branch (chezmoi, the setup tool, the pnpm workspace) fits severa
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Paths into config                          | **chezmoi templates.** A skill's config file is a template; the work paths come from chezmoi's local data (`~/.config/chezmoi/chezmoi.toml`), which never enters the repo. The repo holds only `{{ .specsPath }}`. The strongest fit.                    |
 | Scrubbing                                  | **A public-safe check** in `pnpm lint` or the tests: fails when a tracked file contains a forbidden name. The list itself can't be public, so it's read from a local, untracked file. Would have caught the work names written into specs on 2026-12-04. |
-| Where the skills live                      | **Tracked in `home/`** (`dot_claude/skills/…`), applied as links like the rest. Needs a change to this repo's rule that skills aren't tracked: that rule was written for third-party skills.                                                             |
+| Where the skills live                      | **Decided: `skills/` at the repo root** (Decisions). Needs a change to this repo's rule that skills aren't tracked: that rule was written for third-party skills.                                                                                        |
 | Packaging                                  | Possibly a workspace package; mostly a Claude Code plugin question, which chezmoi doesn't help with.                                                                                                                                                     |
 | The repo's history                         | The cutover is a natural moment to clean `main`'s history. A git decision for Aaron: it rewrites history.                                                                                                                                                |
 | Separate work from personal; settled first | Judgement calls; no tooling fixes these.                                                                                                                                                                                                                 |
@@ -99,7 +100,7 @@ Have a good evening.
 
 ## Now
 
-- [ ] Decide where azstack lives in the repo (Open questions), and change the "skills aren't tracked" rule in the repo `CLAUDE.md` for his own skills.
+- [x] Decide where azstack lives in the repo: `skills/` at the root (2026-12-07).
 
 ## Next
 
@@ -109,10 +110,7 @@ Have a good evening.
 
 ## Later
 
-- [ ] Package azstack as a plugin (namespaced).
+- [ ] Update the repo `CLAUDE.md` for `skills/`: the Layout section (only `home/` is applied) and the "skills aren't tracked" rule, written for third-party skills. Its own piece of work (Aaron, 2026-12-07).
+- [ ] Install azstack as a plugin, like pstack (Aaron, 2026-12-07: the skills stay in `skills/` at the root; install them the way pstack is installed). pstack is a plugin folder in a marketplace repo, with `skills/`, `agents/`, `docs/` and a `plugin.json`, installed in Claude Code with `/plugin marketplace add <repo>` then `/plugin install <plugin>@<marketplace>`. Namespaced, so its skills can't shadow a team's. Auto-update is off by default for third-party marketplaces. To check when we get here: whether the repo root can be the plugin root with `skills/` where it is, and what the manifest files are.
 - [ ] Move other skills in, one at a time, as each settles and is scrubbed.
 - [ ] Clean `main`'s history of the work names.
-
-## Open questions
-
-- **Where in the repo:** `home/dot_claude/skills/` (applied by chezmoi), or a workspace package that the setup tool links or installs as a plugin?

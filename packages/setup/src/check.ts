@@ -1,22 +1,24 @@
 // `setup check`: report whether this Mac matches the dotfiles. Changes nothing.
 import { resolve } from 'node:path'
-import { Command } from 'commander'
+import { Command, Option } from 'commander'
 import pc from 'picocolors'
-import { check, machineChecks } from './checks.ts'
-import { loggingMachine, realMachine } from './machine.ts'
+import { check, systemChecks } from './checks.ts'
+import { loggingSystem, macSystem } from './system.ts'
 
 const program = new Command('setup check')
   .description('Report whether this Mac matches the dotfiles. Changes nothing.')
   .option('--home <dir>', 'home folder to check', process.env.HOME)
   .option('--source <dir>', 'the dotfiles repo', resolve(import.meta.dirname, '../../..'))
-  .option('--shells <file>', 'the shells list', '/etc/shells')
+  .option('--shells <file>', 'the list of allowed login shells', '/etc/shells')
   .option('--login-shell <path>', 'the login shell (default: read with dscl)')
-  .option('--fish <path>', "fish's path", '/opt/homebrew/bin/fish')
+  .option('--fish <path>', 'where fish is installed', '/opt/homebrew/bin/fish')
   .option('--json', 'print the results as JSON (for tests)')
-  .option('--debug', 'log every call to the machine and what came back, on stderr')
-  .option(
-    '--only <group>',
-    'check only the home folder steps (home) or the machine-wide ones (machine)',
+  .option('--debug', 'log each command run and file read, and what came back (on stderr)')
+  .addOption(
+    new Option('--only <group>', 'check only the home folder or only system-wide').choices([
+      'home',
+      'system',
+    ]),
   )
   .parse()
 const opts = program.opts<{
@@ -26,29 +28,26 @@ const opts = program.opts<{
   loginShell?: string
   fish: string
   json?: boolean
-  only?: string
+  only?: 'home' | 'system'
   debug?: boolean
 }>()
-if (opts.only !== undefined && opts.only !== 'home' && opts.only !== 'machine') {
-  program.error(`--only takes home or machine, not ${opts.only}`)
-}
 
-const machine = opts.debug
-  ? loggingMachine(realMachine, (line) => console.error(pc.dim(`· ${line}`)))
-  : realMachine
+const system = opts.debug
+  ? loggingSystem(macSystem, (line) => console.error(pc.dim(`· ${line}`)))
+  : macSystem
 const home = resolve(opts.home)
 const source = resolve(opts.source)
 const results = [
-  ...(opts.only === 'machine'
+  ...(opts.only === 'system'
     ? []
-    : await check(machine, {
+    : await check(system, {
         home,
         source,
         shells: opts.shells,
         fish: opts.fish,
         loginShell: opts.loginShell,
       })),
-  ...(opts.only === 'home' ? [] : await machineChecks(machine, { home, source })),
+  ...(opts.only === 'home' ? [] : await systemChecks(system, { home, source })),
 ]
 
 const notDone = results.filter((r) => r.state !== 'done').length

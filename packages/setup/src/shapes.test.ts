@@ -1,7 +1,7 @@
-// The smoke script's logic, with the fake adapter. The real run reads this Mac
+// The smoke script's logic, with the fake adapter. The real run reads the system
 // and waits for the cutover.
 import { describe, expect, test } from 'vitest'
-import { fakeMachine, type FakeAnswers } from './fake-machine.ts'
+import { fakeSystem, type FakeAnswers } from './fake-system.ts'
 import { shapes } from './shapes.ts'
 
 const home = '/Users/someone'
@@ -34,7 +34,7 @@ function expected(): FakeAnswers {
 }
 
 async function run(answers: FakeAnswers) {
-  const results = await shapes(fakeMachine(answers), { home, source })
+  const results = await shapes(fakeSystem(answers), { home, source })
   const tool = (name: string) => {
     const found = results.find((r) => r.tool === name)
     if (found === undefined) {

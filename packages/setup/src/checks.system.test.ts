@@ -1,9 +1,9 @@
-// Machine-wide checks, in-process with the fake adapter: nothing here reads this
+// System-wide checks, in-process with the fake adapter: nothing here reads this
 // Mac. The fake answers what the real tools print; the smoke script checks
 // those answers against the real tools at the cutover.
 import { describe, expect, test } from 'vitest'
-import { machineChecks } from './checks.ts'
-import { fakeMachine, type FakeAnswers } from './fake-machine.ts'
+import { systemChecks } from './checks.ts'
+import { fakeSystem, type FakeAnswers } from './fake-system.ts'
 
 const home = '/Users/someone'
 const source = '/Users/someone/dotfiles'
@@ -23,7 +23,7 @@ const commands = {
   verifyDeps: `${pnpm} --dir ${source} --config.verify-deps-before-run=error run verify-deps`,
 }
 
-// A Mac where every machine-wide step is done.
+// A Mac where every system-wide step is done.
 function setUp(): FakeAnswers {
   return {
     runs: {
@@ -49,7 +49,7 @@ function setUp(): FakeAnswers {
 }
 
 async function run(answers: FakeAnswers) {
-  const results = await machineChecks(fakeMachine(answers), { home, source })
+  const results = await systemChecks(fakeSystem(answers), { home, source })
   const step = (name: string) => {
     const found = results.find((r) => r.step === name)
     if (found === undefined) {
@@ -61,7 +61,7 @@ async function run(answers: FakeAnswers) {
 }
 
 describe('a set-up Mac', () => {
-  test('reports every machine-wide step as done', async () => {
+  test('reports every system-wide step as done', async () => {
     const { results } = await run(setUp())
 
     expect(results.map((r) => [r.step, r.state])).toEqual([

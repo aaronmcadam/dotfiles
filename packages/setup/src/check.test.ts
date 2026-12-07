@@ -1,7 +1,7 @@
 // `setup check` against fake home folders in temporary directories. The tests
 // check each step's state and the key fact in its detail, not the wording, so
 // the report can change without breaking them. Needs `chezmoi` on the PATH.
-// `--only home` keeps the machine-wide checks, which read this Mac, out of it.
+// `--only home` keeps the system-wide checks, which read the system, out of it.
 import {
   mkdirSync,
   mkdtempDisposableSync,
@@ -200,5 +200,15 @@ describe('shells', () => {
 
     expect(step('Login shell').state).toBe('drifted')
     expect(step('Login shell').detail).toContain('/bin/bash')
+  })
+})
+
+describe('options', () => {
+  // Rejected while parsing, before any check reads the system.
+  test('--only rejects a group that does not exist, and names the choices', async () => {
+    const run = await x('node', [cli, '--only', 'everything'])
+
+    expect(run.exitCode).toBe(1)
+    expect(run.stderr).toContain('Allowed choices are home, system')
   })
 })

@@ -3,10 +3,10 @@
 // `pnpm test`: it reads this Mac. First run at the cutover.
 import { resolve } from 'node:path'
 import pc from 'picocolors'
-import { realMachine } from './machine.ts'
+import { macSystem } from './system.ts'
 import { shapes } from './shapes.ts'
 
-const results = await shapes(realMachine, {
+const results = await shapes(macSystem, {
   home: resolve(process.env.HOME ?? ''),
   source: resolve(import.meta.dirname, '../../..'),
 })

@@ -4,7 +4,7 @@ Written 2026-12-04, after Aaron asked: whether the Effect library would help wit
 
 ## Short answer
 
-- **`setup check`: little gain.** It's read-only and short: a list of reads behind the `Machine` port, already covered by plain async functions and a fake adapter.
+- **`setup check`: little gain.** It's read-only and short: a list of reads behind the `System` port, already covered by plain async functions and a fake adapter.
 - **The action steps: possibly a real gain,** mainly from Effect's interruption and cleanup handling. Long steps (`brew bundle`, `mise install`) make Ctrl-C mid-step the normal case.
 - **Proposal:** keep `check` plain. Spike the step runner with Effect as an experiment, compare it with `gwc`'s hand-written version, and decide then.
 
@@ -30,7 +30,7 @@ The PRD asks for "which steps finished, which failed, which didn't run". In Effe
 
 ### 3. Ports and adapters
 
-`Context.Tag` (the port) and `Layer` (the adapter) are Effect's built-in version of what `packages/setup/src/machine.ts` does by hand: the `Machine` type, `realMachine`, and a fake in tests. Tidier with many services; with one port, little to gain.
+`Context.Tag` (the port) and `Layer` (the adapter) are Effect's built-in version of what `packages/setup/src/system.ts` does by hand: the `System` type, `macSystem`, and a fake in tests. Tidier with many services; with one port, little to gain.
 
 ### 4. Timeouts and elapsed time
 
@@ -42,7 +42,7 @@ The PRD asks for "which steps finished, which failed, which didn't run". In Effe
 | --------------------------- | ----------------------------------- | ------------------ |
 | Ctrl-C mid-step, cleanup    | hand-written (`gwc` needed 3 tests) | built in           |
 | Finished / failed / not run | results list, about 20 lines        | outcomes as values |
-| Swap the real Mac for fakes | `Machine` type (done)               | `Layer`            |
+| Swap the real Mac for fakes | `System` type (done)                | `Layer`            |
 | Timeouts, elapsed time      | `AbortController` and a timer       | one function each  |
 
 ## Costs
@@ -53,12 +53,12 @@ The PRD asks for "which steps finished, which failed, which didn't run". In Effe
 
 ## Facts and inferences
 
-- **Facts:** the `gwc` Ctrl-C handling and its three tests; the `Machine` port in `packages/setup`; the PRD's requirements for an account after failure and visible waiting.
+- **Facts:** the `gwc` Ctrl-C handling and its three tests; the `System` port in `packages/setup`; the PRD's requirements for an account after failure and visible waiting.
 - **Inferences, not checked:** how much code Effect would save, and the API in the sketch. Both are from memory of Effect's design; the current docs and version need checking before a spike.
 
 ## Proposal
 
-1. Keep `check` as plain async functions behind the `Machine` port.
+1. Keep `check` as plain async functions behind the `System` port.
 2. Build the step runner plain first, `gwc`-style. Only if Ctrl-C cleanup of running processes gets hard to get right (see the PRD), spike it (ordered steps, stop on failure, the account, Ctrl-C, log file) with Effect, after reading its current docs.
-3. Compare it with `gwc`'s runner on: lines of code, how Ctrl-C cleanup reads, and how tests fake the machine.
+3. Compare it with `gwc`'s runner on: lines of code, how Ctrl-C cleanup reads, and how tests fake the system.
 4. Adopt it (and move `check` onto it) only if it's clearly simpler. Revisit sooner if `check` starts needing timeouts or concurrency.

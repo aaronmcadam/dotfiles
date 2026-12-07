@@ -1,7 +1,7 @@
-// The checks: each answers "is this step done?" through the Machine port and
+// The checks: each answers "is this step done?" through the System port and
 // changes nothing.
 import { join, resolve } from 'node:path'
-import type { Machine } from './machine.ts'
+import type { System } from './system.ts'
 
 export type State = 'done' | 'missing' | 'drifted' | 'skipped'
 export type Result = { step: string; state: State; detail: string }
@@ -14,111 +14,117 @@ export type CheckOptions = {
   loginShell?: string
 }
 
-export async function check(machine: Machine, options: CheckOptions): Promise<Result[]> {
-  const { home, source, fish } = options
-  const results: Result[] = []
-
-  // chezmoi config
-  const configPath = join(home, '.config/chezmoi/chezmoi.toml')
-  const config = machine.read(configPath)
-  let configOk = false
-  if (config === undefined) {
-    results.push({ step: 'chezmoi config', state: 'missing', detail: `no ${configPath}` })
-  } else {
-    const sourceDir = config.match(/^\s*sourceDir\s*=\s*"([^"]*)"/m)?.[1]
-    const mode = config.match(/^\s*mode\s*=\s*"([^"]*)"/m)?.[1]
-    const problems: string[] = []
-    if (sourceDir === undefined || resolve(sourceDir.replace(/^~/, home)) !== source) {
-      problems.push(`sourceDir is ${sourceDir ?? 'not set'}, expected ${source}`)
-    }
-    if (mode !== 'symlink') {
-      problems.push(`mode is ${mode ?? 'not set'}, expected "symlink"`)
-    }
-    configOk = problems.length === 0
-    results.push({
-      step: 'chezmoi config',
-      state: configOk ? 'done' : 'drifted',
-      detail: configOk ? `points at ${source}, symlink mode` : problems.join('; '),
-    })
-  }
-
-  // Dotfiles: chezmoi status, run as if `home` were the home folder
-  if (!configOk) {
-    results.push({ step: 'Dotfiles', state: 'skipped', detail: 'needs the chezmoi config' })
-  } else {
-    const status = await machine.run('chezmoi', ['status'], { env: { HOME: home } })
-    if (status.exitCode !== 0) {
-      results.push({
-        step: 'Dotfiles',
-        state: 'drifted',
-        detail: `chezmoi status failed: ${status.stderr.trim()}`,
-      })
-    } else {
-      const lines = status.stdout.split('\n').filter(Boolean)
-      results.push(
-        lines.length === 0
-          ? { step: 'Dotfiles', state: 'done', detail: 'chezmoi status is empty' }
-          : {
-              step: 'Dotfiles',
-              state: 'drifted',
-              detail: `${lines.length} differ from the repo: ${lines
-                .slice(0, 3)
-                .map((l) => l.slice(3))
-                .join(', ')}${lines.length > 3 ? ', …' : ''}`,
-            },
-      )
-    }
-  }
-
-  // SSH key, in a real ~/.ssh (stow once made it a link into the repo)
-  const sshDir = join(home, '.ssh')
-  const key = join(sshDir, 'id_ed25519')
-  if (machine.isLink(sshDir)) {
-    results.push({ step: 'SSH key', state: 'drifted', detail: `${sshDir} is a link, not a folder` })
-  } else if (!machine.exists(key)) {
-    results.push({ step: 'SSH key', state: 'missing', detail: `no ${key}` })
-  } else {
-    results.push({ step: 'SSH key', state: 'done', detail: key })
-  }
-
-  // Fish in the shells list
-  const shells = (machine.read(options.shells) ?? '').split('\n').map((l) => l.trim())
-  results.push(
-    shells.includes(fish)
-      ? { step: 'Fish in shells list', state: 'done', detail: `${options.shells} lists ${fish}` }
-      : {
-          step: 'Fish in shells list',
-          state: 'missing',
-          detail: `${options.shells} doesn't list ${fish}`,
-        },
-  )
-
-  // Login shell
-  let loginShell = options.loginShell
-  if (loginShell === undefined) {
-    const dscl = await machine.run('dscl', ['.', '-read', home, 'UserShell'])
-    loginShell = dscl.stdout.replace('UserShell:', '').trim()
-  }
-  results.push(
-    loginShell === fish
-      ? { step: 'Login shell', state: 'done', detail: loginShell }
-      : { step: 'Login shell', state: 'drifted', detail: `${loginShell}, expected ${fish}` },
-  )
-
-  return results
+export async function check(system: System, options: CheckOptions): Promise<Result[]> {
+  const chezmoiConfig = checkChezmoiConfig(system, options)
+  return [
+    chezmoiConfig,
+    chezmoiConfig.state === 'done'
+      ? await checkDotfiles(system, options)
+      : { step: 'Dotfiles', state: 'skipped', detail: 'needs the chezmoi config' },
+    checkSshKey(system, options),
+    checkShellsList(system, options),
+    await checkLoginShell(system, options),
+  ]
 }
 
-export type MachineCheckOptions = {
+export function chezmoiConfigPath(home: string) {
+  return join(home, '.config/chezmoi/chezmoi.toml')
+}
+
+export function checkChezmoiConfig(
+  system: System,
+  { home, source }: Pick<CheckOptions, 'home' | 'source'>,
+): Result {
+  const configPath = chezmoiConfigPath(home)
+  const config = system.read(configPath)
+  if (config === undefined) {
+    return { step: 'chezmoi config', state: 'missing', detail: `no ${configPath}` }
+  }
+  const sourceDir = config.match(/^\s*sourceDir\s*=\s*"([^"]*)"/m)?.[1]
+  const mode = config.match(/^\s*mode\s*=\s*"([^"]*)"/m)?.[1]
+  const problems: string[] = []
+  if (sourceDir === undefined || resolve(sourceDir.replace(/^~/, home)) !== source) {
+    problems.push(`sourceDir is ${sourceDir ?? 'not set'}, expected ${source}`)
+  }
+  if (mode !== 'symlink') {
+    problems.push(`mode is ${mode ?? 'not set'}, expected "symlink"`)
+  }
+  return problems.length === 0
+    ? { step: 'chezmoi config', state: 'done', detail: `points at ${source}, symlink mode` }
+    : { step: 'chezmoi config', state: 'drifted', detail: problems.join('; ') }
+}
+
+// chezmoi status, run as if `home` were the home folder. Needs the chezmoi config.
+export async function checkDotfiles(
+  system: System,
+  { home }: Pick<CheckOptions, 'home'>,
+): Promise<Result> {
+  const status = await system.run('chezmoi', ['status'], { env: { HOME: home } })
+  if (status.exitCode !== 0) {
+    return {
+      step: 'Dotfiles',
+      state: 'drifted',
+      detail: `chezmoi status failed: ${status.stderr.trim()}`,
+    }
+  }
+  const lines = status.stdout.split('\n').filter(Boolean)
+  return lines.length === 0
+    ? { step: 'Dotfiles', state: 'done', detail: 'chezmoi status is empty' }
+    : {
+        step: 'Dotfiles',
+        state: 'drifted',
+        detail: `${lines.length} differ from the repo: ${lines
+          .slice(0, 3)
+          .map((l) => l.slice(3))
+          .join(', ')}${lines.length > 3 ? ', …' : ''}`,
+      }
+}
+
+// SSH key, in a real ~/.ssh (stow once made it a link into the repo)
+export function checkSshKey(system: System, { home }: Pick<CheckOptions, 'home'>): Result {
+  const sshDir = join(home, '.ssh')
+  const key = join(sshDir, 'id_ed25519')
+  if (system.isLink(sshDir)) {
+    return { step: 'SSH key', state: 'drifted', detail: `${sshDir} is a link, not a folder` }
+  }
+  if (!system.exists(key)) {
+    return { step: 'SSH key', state: 'missing', detail: `no ${key}` }
+  }
+  return { step: 'SSH key', state: 'done', detail: key }
+}
+
+export function checkShellsList(
+  system: System,
+  { shells, fish }: Pick<CheckOptions, 'shells' | 'fish'>,
+): Result {
+  const listed = (system.read(shells) ?? '').split('\n').map((l) => l.trim())
+  return listed.includes(fish)
+    ? { step: 'Fish in shells list', state: 'done', detail: `${shells} lists ${fish}` }
+    : { step: 'Fish in shells list', state: 'missing', detail: `${shells} doesn't list ${fish}` }
+}
+
+export async function checkLoginShell(
+  system: System,
+  { home, fish, loginShell }: Pick<CheckOptions, 'home' | 'fish' | 'loginShell'>,
+): Promise<Result> {
+  let shell = loginShell
+  if (shell === undefined) {
+    const dscl = await system.run('dscl', ['.', '-read', home, 'UserShell'])
+    shell = dscl.stdout.replace('UserShell:', '').trim()
+  }
+  return shell === fish
+    ? { step: 'Login shell', state: 'done', detail: shell }
+    : { step: 'Login shell', state: 'drifted', detail: `${shell}, expected ${fish}` }
+}
+
+export type SystemCheckOptions = {
   home: string
   source: string
 }
 
-// Machine-wide steps. Tools are called by Homebrew's full path, so the checks
+// System-wide steps. Tools are called by Homebrew's full path, so the checks
 // don't depend on the PATH of whoever runs them.
-export async function machineChecks(
-  machine: Machine,
-  options: MachineCheckOptions,
-): Promise<Result[]> {
+export async function systemChecks(system: System, options: SystemCheckOptions): Promise<Result[]> {
   const { home, source } = options
   const brew = '/opt/homebrew/bin/brew'
   const mise = '/opt/homebrew/bin/mise'
@@ -128,7 +134,7 @@ export async function machineChecks(
   const output = (r: { stdout: string; stderr: string }) => (r.stdout + r.stderr).trim()
 
   // Command Line Tools
-  const xcode = await machine.run('xcode-select', ['-p'])
+  const xcode = await system.run('xcode-select', ['-p'])
   results.push(
     xcode.exitCode === 0
       ? { step: 'Command Line Tools', state: 'done', detail: xcode.stdout.trim() }
@@ -140,7 +146,7 @@ export async function machineChecks(
   )
 
   // Homebrew and its Node
-  const hasBrew = machine.exists(brew)
+  const hasBrew = system.exists(brew)
   results.push(
     hasBrew
       ? { step: 'Homebrew', state: 'done', detail: brew }
@@ -148,7 +154,7 @@ export async function machineChecks(
   )
   const node = '/opt/homebrew/bin/node'
   results.push(
-    machine.exists(node)
+    system.exists(node)
       ? { step: 'Node', state: 'done', detail: node }
       : { step: 'Node', state: 'missing', detail: `no ${node}` },
   )
@@ -157,7 +163,7 @@ export async function machineChecks(
   if (!hasBrew) {
     results.push({ step: 'Brewfile', state: 'skipped', detail: 'needs Homebrew' })
   } else {
-    const bundle = await machine.run(brew, [
+    const bundle = await system.run(brew, [
       'bundle',
       'check',
       '--file',
@@ -171,10 +177,10 @@ export async function machineChecks(
   }
 
   // mise tools
-  if (!machine.exists(mise)) {
+  if (!system.exists(mise)) {
     results.push({ step: 'mise tools', state: 'skipped', detail: 'needs mise (Brewfile)' })
   } else {
-    const missing = await machine.run(mise, ['ls', '--global', '--missing'])
+    const missing = await system.run(mise, ['ls', '--global', '--missing'])
     const tools = missing.stdout
       .split('\n')
       .filter(Boolean)
@@ -193,7 +199,7 @@ export async function machineChecks(
   }
 
   // Fisher plugins
-  if (!machine.exists(fish)) {
+  if (!system.exists(fish)) {
     results.push({ step: 'Fisher plugins', state: 'skipped', detail: 'needs fish (Brewfile)' })
   } else {
     const lines = (text: string) =>
@@ -201,8 +207,8 @@ export async function machineChecks(
         .split('\n')
         .map((l) => l.trim())
         .filter((l) => l !== '' && !l.startsWith('#'))
-    const wanted = lines(machine.read(join(source, 'home/dot_config/fish/fish_plugins')) ?? '')
-    const list = await machine.run(fish, ['-c', 'fisher list'])
+    const wanted = lines(system.read(join(source, 'home/dot_config/fish/fish_plugins')) ?? '')
+    const list = await system.run(fish, ['-c', 'fisher list'])
     const installed = list.exitCode === 0 ? lines(list.stdout) : []
     const notInstalled = wanted.filter((p) => !installed.includes(p))
     const extra = installed.filter((p) => !wanted.includes(p))
@@ -228,11 +234,11 @@ export async function machineChecks(
   }
 
   // pnpm, and its PATH block in fish's config.fish
-  const hasPnpm = machine.exists(pnpm)
+  const hasPnpm = system.exists(pnpm)
   const configFish = join(home, '.config/fish/config.fish')
   if (!hasPnpm) {
     results.push({ step: 'pnpm', state: 'missing', detail: `no ${pnpm}` })
-  } else if (!(machine.read(configFish) ?? '').includes('PNPM_HOME')) {
+  } else if (!(system.read(configFish) ?? '').includes('PNPM_HOME')) {
     results.push({ step: 'pnpm', state: 'drifted', detail: `${configFish} has no PNPM_HOME block` })
   } else {
     results.push({ step: 'pnpm', state: 'done', detail: pnpm })
@@ -242,7 +248,7 @@ export async function machineChecks(
   if (!hasPnpm) {
     results.push({ step: 'Workspace dependencies', state: 'skipped', detail: 'needs pnpm' })
   } else {
-    const verify = await machine.run(pnpm, [
+    const verify = await system.run(pnpm, [
       '--dir',
       source,
       '--config.verify-deps-before-run=error',
@@ -262,14 +268,14 @@ export async function machineChecks(
 
   // dnsmasq: .test names resolve to this Mac
   const problems: string[] = []
-  if (!machine.exists('/etc/resolver/test')) {
+  if (!system.exists('/etc/resolver/test')) {
     problems.push('no /etc/resolver/test')
   }
   const dnsmasqConf = '/opt/homebrew/etc/dnsmasq.conf'
-  if (!(machine.read(dnsmasqConf) ?? '').includes('address=/.test/127.0.0.1')) {
+  if (!(system.read(dnsmasqConf) ?? '').includes('address=/.test/127.0.0.1')) {
     problems.push(`${dnsmasqConf} has no address=/.test/127.0.0.1`)
   }
-  if (!(await machine.resolves('demo.test'))) {
+  if (!(await system.resolves('demo.test'))) {
     problems.push("demo.test doesn't resolve")
   }
   results.push(
