@@ -134,26 +134,27 @@ flowchart LR
 
 ## Steps and their checks
 
-Proposed. Every step needs a check ("is this done?") as well as the action. `brew bundle check` replaces today's `brew update` plus a full `brew bundle` on every run.
+Each step's check is what `setup check` reports; since 2026-12-07 the steps don't use the checks (Steps as plain commands, under The tool). `setup` runs Password first, then the steps below in the order given after the table.
 
-| Step                                    | Done when                                                                                                                                                                                      | Asks for a password | Action     |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------- |
-| Xcode Command Line Tools (bootstrap)    | `xcode-select -p` succeeds                                                                                                                                                                     | yes                 | guarded    |
-| Homebrew (bootstrap)                    | `/opt/homebrew/bin/brew` exists                                                                                                                                                                | yes                 | guarded    |
-| Node (bootstrap)                        | `/opt/homebrew/bin/node` exists                                                                                                                                                                | no                  | guarded    |
-| Brewfile (installs chezmoi, mise, fish) | `brew bundle check` succeeds                                                                                                                                                                   | sometimes           | guarded    |
-| chezmoi config                          | `~/.config/chezmoi/chezmoi.toml` sets `sourceDir` and `mode = "symlink"`                                                                                                                       | no                  | guarded    |
-| Dotfiles                                | `chezmoi status` prints nothing                                                                                                                                                                | no                  | always run |
-| Fish in `/etc/shells`                   | the line is present                                                                                                                                                                            | yes                 | guarded    |
-| Fisher plugins                          | `fisher list` matches `fish_plugins`                                                                                                                                                           | no                  | always run |
-| mise tools                              | mise lists no missing tools (command from mise's docs; confirmed by the smoke script)                                                                                                          | no                  | guarded    |
-| pnpm (bootstrap)                        | `~/Library/pnpm/bin/pnpm` exists; fish's `config.fish` has its `PATH` block                                                                                                                    | no                  | guarded    |
-| Workspace dependencies (bootstrap)      | `pnpm --config.verify-deps-before-run=error run verify-deps` exits 0 (`verify-deps` is a root script; pnpm checks `node_modules` against the lockfile before running it, and installs nothing) | no                  | always run |
-| dnsmasq                                 | `/etc/resolver/test` exists, `dnsmasq.conf` has `address=/.test/127.0.0.1`, `demo.test` resolves                                                                                               | yes                 | guarded    |
-| SSH key                                 | `~/.ssh/id_ed25519` exists, in a real folder                                                                                                                                                   | passphrase          | guarded    |
-| Login shell (last)                      | `dscl . -read ~ UserShell` shows fish                                                                                                                                                          | yes                 | guarded    |
+| Step                                    | Done when                                                                                                                                                                                      | Asks for a password | Action                            |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | --------------------------------- |
+| Xcode Command Line Tools (bootstrap)    | `xcode-select -p` succeeds                                                                                                                                                                     | yes                 | guarded (bootstrap)               |
+| Homebrew (bootstrap)                    | `/opt/homebrew/bin/brew` exists                                                                                                                                                                | yes                 | guarded (bootstrap)               |
+| Node (bootstrap)                        | `/opt/homebrew/bin/node` exists                                                                                                                                                                | no                  | guarded (bootstrap)               |
+| Brewfile (installs chezmoi, mise, fish) | `brew bundle check` succeeds                                                                                                                                                                   | sometimes           | none                              |
+| Neovim                                  | `~/.local/share/bob/nvim-bin/nvim` exists (which release isn't checked: that would mean asking the network for the latest stable)                                                              | no                  | none                              |
+| chezmoi config                          | `~/.config/chezmoi/chezmoi.toml` sets `sourceDir` and `mode = "symlink"`                                                                                                                       | no                  | guarded                           |
+| Dotfiles                                | `chezmoi status` prints nothing                                                                                                                                                                | no                  | none                              |
+| Fish in `/etc/shells`                   | the line is present                                                                                                                                                                            | yes                 | guarded                           |
+| Fisher plugins                          | `fisher list` matches `fish_plugins`                                                                                                                                                           | no                  | none                              |
+| mise tools                              | mise lists no missing tools (command from mise's docs; confirmed by the smoke script)                                                                                                          | no                  | none                              |
+| pnpm (bootstrap)                        | `~/Library/pnpm/bin/pnpm` exists; fish's `config.fish` has its `PATH` block                                                                                                                    | no                  | guarded (bootstrap)               |
+| Workspace dependencies (bootstrap)      | `pnpm --config.verify-deps-before-run=error run verify-deps` exits 0 (`verify-deps` is a root script; pnpm checks `node_modules` against the lockfile before running it, and installs nothing) | no                  | none (bootstrap)                  |
+| dnsmasq                                 | `/etc/resolver/test` exists, `dnsmasq.conf` has `address=/.test/127.0.0.1`, `demo.test` resolves                                                                                               | yes                 | each part guarded; restart always |
+| SSH key                                 | `~/.ssh/id_ed25519` exists, in a real folder                                                                                                                                                   | passphrase          | guarded                           |
+| Login shell (last)                      | `dscl . -read ~ UserShell` shows fish                                                                                                                                                          | yes                 | none                              |
 
-**Action:** _guarded_ steps run their action only when the check says it's needed, because the action asks for a password, is slow, or isn't safe to repeat (appending to `/etc/shells`). _Always run_ steps are cheap and safe to repeat, so the action runs every time and its exit code decides; their check is only for `setup check`'s report (Aaron, 2026-12-04, after asking whether checks are needed at all).
+**Action** (revised 2026-12-07): _guarded_ means an inline `if` in the step skips it when its result is already there, because the action isn't safe to repeat (appending to `/etc/shells`) or a person has to answer it (the SSH key). _None_ means the command runs every time, because the tool itself skips what's done (`brew bundle`, `chezmoi apply`, `mise install`, `fisher update`, `bob use stable`) or repeating it is harmless (`sudo chsh`). Originally (Aaron, 2026-12-04, after asking whether checks are needed at all) the checks guarded the slow and password steps too; `Password` up front made that unnecessary.
 
 **Order in `setup`** (2026-12-07, for Aaron's goal of typing the password once and walking away): Password, SSH key, Brewfile, Neovim, chezmoi config, Dotfiles, mise tools, Fisher plugins, Fish in shells list, dnsmasq, Login shell. Both prompts come first (the password, then the key's passphrase); the login shell stays last but uses `sudo chsh`, so the cached password covers it. pnpm and the workspace dependencies are the bootstrap's: `setup` can't start without them, so it only checks them.
 
@@ -185,10 +186,19 @@ The runbook below is the cutover, the plan's last step. Before it: the whole bra
 
 Run in a terminal that's already open: between steps 2 and 7, new shells start without fish config. Each `git` command still needs its own go-ahead when Claude runs it.
 
-0. **Install the tools.** The Brewfile on the branch lists both.
+**The plan, once the script is ready** (Aaron, 2026-12-07): remove asdf by hand, then run the installer (this runbook, which runs it at step 7). Removing asdf isn't automated: it's a one-off for this Mac, and a fresh Mac never has asdf, so a `setup` step for it would only ever run once.
+
+**Before step 0: remove asdf.** It came from Homebrew (0.20.2 on 2026-12-07) and keeps its plugins and versions in `~/.asdf`. `~/.tool-versions` is a stow link into `asdf/`, so step 2 removes it. Until step 7 there's no Node or Go on `PATH`; the bootstrap installs Homebrew's `node` to run `setup`, and the mise tools step installs the pinned versions. `main`'s fish config still mentions asdf, but its lines are guarded (`test -f`, and `fish_add_path` skips missing folders), so nothing breaks.
+
+```bash
+brew uninstall asdf
+rm -rf ~/.asdf
+```
+
+0. **Check chezmoi is installed** (it has been since 2026-12-04; step 6 needs it before `setup` runs). The Brewfile step installs mise and the rest.
 
    ```bash
-   brew install chezmoi mise
+   chezmoi --version
    ```
 
 1. **Snapshot the shell before.**
@@ -224,7 +234,7 @@ Run in a terminal that's already open: between steps 2 and 7, new shells start w
 
    Check: `~/dotfiles/home/` exists and the old package folders are gone.
 
-5. **Point chezmoi at the repo.**
+5. **Point chezmoi at the repo.** By hand, so step 6 can show `chezmoi diff`; `setup`'s chezmoi config step then skips.
 
    ```bash
    mkdir -p ~/.config/chezmoi
@@ -240,14 +250,23 @@ Run in a terminal that's already open: between steps 2 and 7, new shells start w
 
    Expected: an `A` (add) for every managed file, `~/.ssh` and `~/bin` as new folders, the new `~/.config/mise/config.toml`, and nothing for `config.fish`, `config.local.fish` (it exists, so `create_` leaves it) or `fish_variables`.
 
-7. **Apply.**
+   Then the whole run, as a dry run. The bootstrap's own steps are real: it installs Homebrew's `node` (there's none yet, with asdf removed) and runs `pnpm install` in the repo. `setup` itself only prints.
 
    ```bash
-   chezmoi apply -v
-   chezmoi status
+   ~/dotfiles/bootstrap.sh --dry-run
    ```
 
-   Check: `chezmoi status` prints nothing.
+   Expected: SSH key and chezmoi config skipped as already done (steps 3 and 5); `would run:` lines for the other steps, and no failure.
+
+7. **Apply.** The bootstrap hands over to `setup`: type the password once at the start, then it can be left to finish. Its log is under `~/.local/state/dotfiles-setup/logs/`.
+
+   ```bash
+   ~/dotfiles/bootstrap.sh
+   chezmoi status
+   node ~/dotfiles/packages/setup/src/check.ts
+   ```
+
+   Check: `setup` ends with "Done.", `chezmoi status` prints nothing, and `setup check` reports every step done. This is the first run checked before and after (Steps as plain commands).
 
 8. **Snapshot after and compare.**
 
@@ -256,14 +275,14 @@ Run in a terminal that's already open: between steps 2 and 7, new shells start w
    diff ~/cutover/before.txt ~/cutover/after.txt
    ```
 
-   Expected: only the `oc` abbreviation gone (opencode was removed).
+   Expected (from diffing `main`'s `conf.d/main.fish` against the branch's, 2026-12-07): the `oc` abbreviation gone (opencode was removed); `ASDF_DIR` gone (asdf's `PATH` entries already went with asdf, before step 1); mise's tool paths and its exported variables in (probably: whether `mise activate` updates `PATH` before the first prompt isn't checked); `PNPM_HOME` and pnpm's `bin` unchanged, since `config.fish` already set them. Anything else: find out why before going on.
 
 9. **Use it.** Open a new terminal; `gwc -h`, `git trunk`, `nvim`, `ssh -T git@github.com` all work. Then delete `~/cutover` and the leftover `~/dotfiles/ssh/` (its `agent/` sockets), and `~/.config/opencode/` if it's no longer wanted.
 
 #### The way back
 
 - **Before step 7:** `git -C ~/dotfiles reset --hard <main before the merge>` (if step 4 ran), move the four SSH files back into `~/dotfiles/ssh/.ssh/` and `rmdir ~/.ssh`, then `cd ~/dotfiles && stow */`.
-- **After step 7:** first remove chezmoi's files, keeping `config.local.fish` (it's managed through `create_`, but holds this machine's secrets), then the same as above. Names with spaces (the fish themes) need the newline-to-NUL step:
+- **After step 7:** what `setup` installed stays and is harmless with stow back (Homebrew packages and Node, mise's tools, Fisher plugins, Neovim, dnsmasq's config, fish in `/etc/shells`, fish as the login shell, as before). First remove chezmoi's files, keeping `config.local.fish` (it's managed through `create_`, but holds this machine's secrets), then the same as above. Names with spaces (the fish themes) need the newline-to-NUL step:
 
   ```bash
   chezmoi managed --include=files,symlinks --path-style=absolute | grep -v '/config.local.fish$' | tr '\n' '\0' | xargs -0 rm
@@ -295,19 +314,20 @@ Run in a terminal that's already open: between steps 2 and 7, new shells start w
   - `System` gains `exec`: streams output lines, takes the abort signal, can hand over the terminal for interactive steps. The fake records calls and returns canned exit codes.
   - A reporter passed into `run` gets events: started, output line, finished, failed, skipped, handing over the terminal. A recording reporter in tests; the Clack reporter checked by hand.
   - Result: `{ ok: true }` or `{ ok: false, reason: 'step-failed' | 'cancelled' }` with the account and the log path.
+  - Superseded from slice 5 on by "Steps as plain commands" (2026-12-07): slices 1–4 and 6 done as planned, 5 done plainly, 7 dropped, 8 spiked (`setup.ts`) with Clack still to come.
   - Slices: 1 `step()` and the account (fake); 2 output to reporter and log file; 3 Ctrl-C mid-step (real process); 4 interactive steps, no spinner, terminal handed over; 5 the real steps, one at a time; 6 `sudo` once up front, kept fresh (below); 7 hash-based reruns of Fisher and `brew bundle`; 8 the `setup` CLI and Clack reporter (by hand, at the cutover).
   - `sudo` once up front (slice 6; Aaron, 2026-12-07: add it to the plan): a first step runs `sudo -v` as an interactive command, so the password is asked once, then `sudo -n -v` every minute keeps the cache fresh until the run ends (`-n` never prompts). Why: `/etc/shells`, dnsmasq and maybe the Homebrew installer each run `sudo`, and the cache lasts 5 minutes by default; `brew bundle` can take longer and runs without the terminal, so a cask that needs `sudo` after the cache ran out would prompt under the spinner and look stuck. Which casks need `sudo` isn't known, but the old install script's `brew` runs asked for the password often, which was really annoying because he couldn't leave the install to finish on its own (Aaron, 2026-12-07). The goal: type the password once at the start, then walk away. So `brew bundle` does prompt, and slice 6 no longer waits for slice 5 to show it. It adds a timer to the run.
   - Open: log file location; where the hashes live; which real steps come first (Open questions).
-- [ ] Every step has a check and an action; running again only does what's missing.
+- [x] ~~Every step has a check and an action; running again only does what's missing.~~ Dropped (2026-12-07): steps are plain commands; running again is safe because each tool or inline guard skips what's done.
 - [x] Refactor the spike into `checks.ts`, the `System` port and Mac adapter (`system.ts`) and the CLI (`check.ts`); the 9 CLI tests pass unchanged (2026-12-04).
 - [x] System-wide checks, test-first with the fake adapter (2026-12-04): Command Line Tools, Homebrew, Node, Brewfile, mise tools (`mise ls --global --missing`), Fisher plugins, pnpm, workspace dependencies (`verify-deps-before-run`), dnsmasq (resolver file, `.test` line, `demo.test` resolves). 15 tests in `checks.system.test.ts` failed against a stub, then pass. `--only home|system` keeps the CLI tests (Mac adapter) off the system-wide checks.
 - [x] `--debug` (2026-12-04): `loggingSystem` wraps any `System` and logs each call with its answer (commands with exit code and first output line) on stderr, so `--json` stays clean; 3 tests in `system.test.ts`, written first.
 - [x] `pnpm smoke` written (2026-12-04): `shapes.ts` runs each command the checks call and checks its output shape (9 tests in `shapes.test.ts`, written first); `smoke.ts` runs it with the Mac adapter. Not run yet: it reads this Mac.
 - [ ] First `pnpm smoke` run, at the cutover, before `setup check --debug`.
 - [ ] Each step shows its label, live elapsed time and latest output line; a log file keeps everything and its path is printed on failure.
-- [ ] After a failure: which steps finished, which failed, which didn't run.
-- [ ] Steps that may ask for a password run without a spinner, with the terminal handed to the command.
-- [ ] Fisher and `brew bundle` rerun only when the hash of `fish_plugins` or the Brewfile changed.
+- [x] After a failure: which steps finished, which failed, which didn't run (2026-12-07: the runner's account; the `setup` CLI prints the steps not run and the log path).
+- [x] Steps that may ask for a password run without a spinner, with the terminal handed to the command (2026-12-07: interactive commands, slice 4).
+- [x] ~~Fisher and `brew bundle` rerun only when the hash of `fish_plugins` or the Brewfile changed.~~ Dropped with slice 7 (2026-12-07): both already skip what's installed.
 - [x] Root `package.json` (`packageManager: pnpm@12.18.0`, `test` and `typecheck` run across packages) and `pnpm-workspace.yaml` for `packages/*`; `packages/git-create-worktree/` joined with its lockfile moved to the root, every locked version unchanged; `pnpm typecheck` passes and `pnpm test` runs 91 tests green from the root (2026-12-04).
 - [x] Turborepo for root tasks: `turbo.json` with `test` and `typecheck`; first run green, second run a full cache hit (5 ms) (2026-12-04).
 - [x] pnpm catalog for every dependency, `catalogMode: prefer`; locked versions unchanged, typecheck and 91 tests green without cache (2026-12-04).
@@ -325,6 +345,7 @@ Run in a terminal that's already open: between steps 2 and 7, new shells start w
 
 ## Later
 
+- **A pre and post check per step** (Aaron, 2026-12-07: an idea for later; get something working first, then consider it). Each step as data, `{ label, check, action }`: the runner skips the step when its check says done, runs the action, then checks again and fails with the check's detail if it still isn't done (Ansible's and Puppet's resource model). Gains: one definition of "done" per step instead of an inline guard that repeats part of the check, a post-check on every step, and `setup` and `setup check` agreeing by construction. Costs: steps depend on the checks again (a wrong check silently skips a step), testing through `setup()` needs canned answers for every check's commands again, and some checks don't fit (dnsmasq's DNS lookup right after a restart). Revisit if an inline guard and its check drift apart, or the cutover shows a command exiting 0 without doing its job; the smaller fix then is a post-check on that one step, `step(label, action, { verify: check })`.
 - Switch the clone's remote to SSH once the key is on GitHub (`git remote set-url origin git@github.com:aaronmcadam/dotfiles.git`). `bootstrap.sh` clones over https because there's no SSH key yet, and nothing switches it afterwards. A line at the end of the README's install section, or a step (Aaron, 2026-12-07: note it).
 - The `curl` one-liner fetches `bootstrap.sh` from `main` and clones `main`, so it works only after the cutover merges `modernise`; until then `main` has no `bootstrap.sh` (Aaron, 2026-12-07: note it).
 - Run the fresh-Mac test (check, setup, setup again, check) in CI on a GitHub Actions macOS runner (Aaron, 2026-12-07: add CI for later; a VM comes first). Check first whether macOS runners are free for public repos (unchecked). CI can't answer prompts, so the password and SSH key steps need a way through there.

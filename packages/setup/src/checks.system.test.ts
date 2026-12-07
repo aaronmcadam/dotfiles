@@ -14,6 +14,7 @@ const pnpm = `${home}/Library/pnpm/bin/pnpm`
 const brewfile = `${source}/brew/Brewfile`
 const fishPlugins = `${source}/home/dot_config/fish/fish_plugins`
 const dnsmasqConf = '/opt/homebrew/etc/dnsmasq.conf'
+const bobNvim = `${home}/.local/share/bob/nvim-bin/nvim`
 
 const commands = {
   xcode: 'xcode-select -p',
@@ -38,6 +39,7 @@ function setUp(): FakeAnswers {
       '/opt/homebrew/bin/node': '',
       [mise]: '',
       [fish]: '',
+      [bobNvim]: '',
       [pnpm]: '',
       [`${home}/.config/fish/config.fish`]: "set -gx PNPM_HOME '/Users/someone/Library/pnpm'\n",
       [fishPlugins]: 'jorgebucaran/fisher\njhillyerd/plugin-git\n',
@@ -69,12 +71,25 @@ describe('a set-up Mac', () => {
       ['Homebrew', 'done'],
       ['Node', 'done'],
       ['Brewfile', 'done'],
+      ['Neovim', 'done'],
       ['mise tools', 'done'],
       ['Fisher plugins', 'done'],
       ['pnpm', 'done'],
       ['Workspace dependencies', 'done'],
       ['dnsmasq', 'done'],
     ])
+  })
+})
+
+describe('Neovim', () => {
+  test("without bob's nvim, Neovim is missing", async () => {
+    const answers = setUp()
+    delete answers.files![bobNvim]
+
+    const { step } = await run(answers)
+
+    expect(step('Neovim').state).toBe('missing')
+    expect(step('Neovim').detail).toContain(bobNvim)
   })
 })
 

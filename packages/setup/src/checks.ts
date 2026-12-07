@@ -166,6 +166,15 @@ export async function systemChecks(system: System, options: SystemCheckOptions):
     results.push(await checkBrewfile(system, { source, brew }))
   }
 
+  // Neovim: bob's nvim, where main.fish puts it on PATH. Which release isn't
+  // checked: knowing the latest stable would mean asking the network.
+  const nvim = join(home, '.local/share/bob/nvim-bin/nvim')
+  results.push(
+    system.exists(nvim)
+      ? { step: 'Neovim', state: 'done', detail: nvim }
+      : { step: 'Neovim', state: 'missing', detail: `no ${nvim}` },
+  )
+
   // mise tools
   if (!system.exists(mise)) {
     results.push({ step: 'mise tools', state: 'skipped', detail: 'needs mise (Brewfile)' })
