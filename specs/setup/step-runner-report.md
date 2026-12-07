@@ -90,6 +90,10 @@ For the MVP, `step()` does only the label, elapsed time and latest output line, 
 3. If the checks and steps duplicate each other: idea 1 and 2 together, then idea 3.
 4. If Ctrl-C or the password hand-over gets hard: spike Effect on that part only.
 
+## A playground for these ideas
+
+Instead of changing the real tool, each direction could be tried as a sibling package next to it: `setup-ts-effect`, `setup-ts-xstate`, a declarative take, and so on, kept side by side to compare (Aaron, 2026-12-04; PRD, Later). The tool in use stays plain until one of them clearly wins.
+
 ## Facts and inferences
 
 - **Facts:** `gwc`'s six hand-written step blocks and its reporter (`packages/git-create-worktree/src/create-worktree.ts`, `reporter.ts`); `setup check`'s separate checks (`packages/setup/src/checks.ts`); an async generator can't yield from inside a callback it calls.

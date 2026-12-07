@@ -59,13 +59,13 @@ describe('where the worktree goes', () => {
   })
 
   test('a branch with several slashes gets a folder named after the last part', async () => {
-    const result = await checkPreconditions(optionsFor(repos.projectRoot, 'aaron/CS-1/add-thing'))
+    const result = await checkPreconditions(optionsFor(repos.projectRoot, 'aaron/ABC-1/add-thing'))
 
     expect(result).toMatchObject({
       ok: true,
       plan: {
         worktreePath: join(repos.projectRoot, 'add-thing'),
-        branch: 'aaron/CS-1/add-thing',
+        branch: 'aaron/ABC-1/add-thing',
       },
     })
   })

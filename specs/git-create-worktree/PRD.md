@@ -23,7 +23,7 @@ These are the problems seen on 2026-11-26 while creating `fe-sentry-session-repl
 ### Location
 
 - [x] The worktree is created in the project root: the folder above the shared `.git` folder (`git rev-parse --path-format=absolute --git-common-dir`). This holds wherever the tool is run from, including inside another worktree.
-- [x] The folder name is the branch name's last `/` segment, as it is now. `feat/X` creates the folder `X`, `aaron/CS-1/add-thing` creates `add-thing`, and `X` creates `X`. The branch keeps its full name.
+- [x] The folder name is the branch name's last `/` segment, as it is now. `feat/X` creates the folder `X`, `aaron/ABC-1/add-thing` creates `add-thing`, and `X` creates `X`. The branch keeps its full name.
 - [x] Two branches whose last segments match, such as `feat/X` and `fix/X`, would share a folder. The "target folder doesn't exist" precondition stops the second one.
 
 ### Preflight

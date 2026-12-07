@@ -65,6 +65,8 @@ Problems seen with `install.sh`, each found in use or in the 2026-12-04 audit:
 
 ## Lessons carried over from `gwc`
 
+Lessons learned on this branch since are in `lessons-report.md`, kept up to date.
+
 From `specs/git-create-worktree/PRD.md`:
 
 - **Hidden output.** Show each step's latest output line and elapsed time, say what network steps are waiting on, keep a full log file and print its path on failure.
@@ -310,6 +312,9 @@ Run in a terminal that's already open: between steps 2 and 7, new shells start w
 - A shared `packages/cli-kit/` (reporter, step runner, output formatting) that `gwc` and this tool both depend on with `"workspace:*"` (Aaron, 2026-12-04: a shared CLI kit is interesting, but much later). Until then each tool keeps its own code (Decisions); revisit once both tools are stable and the duplicated parts are clear.
 - Secrets from a password manager through chezmoi templates, replacing secrets in `config.local.fish`.
 - Per-machine templates, if a second Mac (personal and work) needs different config.
+- Reimplement the tool in other languages (Go, Rust, Smalltalk, TypeScript again, or whatever else appeals) as small side projects for fun and learning, kept side by side with the TypeScript version to compare and admire (Aaron, 2026-12-04). Each would be its own little project. TypeScript itself could have several takes, one per approach, as sibling packages: the plain one in use, plus `setup-ts-effect`, `setup-ts-xstate` and so on (Aaron, 2026-12-04), each trying a direction from `step-runner-report.md` or the Effect and XState reports. The CLI tests (`check.test.ts`) run the tool from outside and look only at its output and exit code, so the same suite can run against every take, in any language: passing the same tests keeps the comparison fair (Aaron agreed, 2026-12-04). Turborepo can run takes in any language (checked in the Turborepo docs clone, 2026-12-04, `apps/docs/content/docs/guides/`):
+  - **Any language, through a `package.json`** (stable, `multi-language.mdx`): each take is a pnpm workspace package whose scripts call its own tools (`"test": "go test ./..."`, `"clojure -X:test"`, `busted` for Lua). The language needs no workspace support of its own; turbo runs the script and caches on the folder's files. It can't see dependencies or lockfiles inside a take, which doesn't matter for one self-contained take per language.
+  - **Native workspaces, no `package.json`** (experimental, future flags in `turbo.json`): Go (`experimentalGoWorkspaces`, needs `go.work`), Rust (`experimentalCargoWorkspaces`, a Cargo workspace), Python (`experimentalPythonWorkspaces`, a uv workspace). Only these three; Lua, Lisp and Clojure aren't mentioned. Unchecked: whether turbo 2.11.13 already has these flags, since the docs clone is the latest `main`.
 
 ## Open questions
 
