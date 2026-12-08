@@ -14,7 +14,7 @@ const pnpm = `${home}/Library/pnpm/bin/pnpm`
 const brewfile = `${source}/brew/Brewfile`
 const fishPlugins = `${source}/home/dot_config/fish/fish_plugins`
 const dnsmasqConf = '/opt/homebrew/etc/dnsmasq.conf'
-const bobNvim = `${home}/.local/share/bob/nvim-bin/nvim`
+const bobNvim = `${home}/Library/Application Support/bob/nvim-bin/nvim`
 
 const commands = {
   xcode: 'xcode-select -p',

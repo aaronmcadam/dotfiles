@@ -1,6 +1,6 @@
 # Use fish_add_path for idempotent, de-duplicated PATH
 fish_add_path /opt/homebrew/bin /opt/homebrew/sbin
-fish_add_path $HOME/bin $HOME/.local/share/bob/nvim-bin
+fish_add_path $HOME/bin "$HOME/Library/Application Support/bob/nvim-bin"
 
 # pnpm, from its own installer. Here rather than in the installer's block in
 # config.fish: on a fresh Mac it runs under zsh and writes zsh's config instead.

@@ -168,7 +168,7 @@ export async function systemChecks(system: System, options: SystemCheckOptions):
 
   // Neovim: bob's nvim, where main.fish puts it on PATH. Which release isn't
   // checked: knowing the latest stable would mean asking the network.
-  const nvim = join(home, '.local/share/bob/nvim-bin/nvim')
+  const nvim = join(home, 'Library/Application Support/bob/nvim-bin/nvim')
   results.push(
     system.exists(nvim)
       ? { step: 'Neovim', state: 'done', detail: nvim }
