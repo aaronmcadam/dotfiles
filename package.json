@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
+    "setup": "node packages/setup/src/cli.ts setup",
     "smoke": "node packages/setup/src/smoke.ts"
   },
   "devDependencies": {
@@ -16,5 +17,15 @@
     "oxlint": "catalog:",
     "turbo": "catalog:"
   },
-  "packageManager": "pnpm@12.18.0"
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.18.0"
+    },
+    "runtime": {
+      "name": "node",
+      "version": "26.13.0",
+      "onFail": "download"
+    }
+  }
 }

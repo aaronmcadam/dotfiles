@@ -21,10 +21,12 @@ export const setupSteps = [
   'chezmoi config',
   'Dotfiles',
   'mise tools',
+  'agent-browser Chrome',
   'Fisher plugins',
   'Fish in shells list',
   'dnsmasq',
   'Login shell',
+  'GitHub SSH key',
 ]
 
 const brew = '/opt/homebrew/bin/brew'
@@ -33,36 +35,67 @@ const bob = '/opt/homebrew/bin/bob'
 // Fisher's install script, from its README.
 const fisherScript =
   'https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish'
+const gh = '/opt/homebrew/bin/gh'
+// Public: GitHub lists anyone's SSH keys here, no login needed.
+const githubKeysUrl = 'https://github.com/aaronmcadam.keys'
 const dnsmasqConf = '/opt/homebrew/etc/dnsmasq.conf'
 const dnsmasqLine = 'address=/.test/127.0.0.1'
 const testResolver = '/etc/resolver/test'
 
 export async function setup(run: Run, system: System, options: SetupOptions): Promise<void> {
-  // Always asks, once, up front, so the rest of the run can be left alone
-  // (Aaron, 2026-12-07: always ask; improve it later if need be).
-  await run.step('Password', async ({ exec }) => {
-    await exec('sudo', ['-v'], { interactive: true })
-  })
-
-  // Keeps sudo's cached password fresh (5 minutes by default) for the rest of
-  // the run. -n never prompts. Stopped in `finally`, however setup ends.
-  const keepAlive = setInterval(() => {
-    void system.exec('sudo', ['-n', '-v'], { onLine: () => {} }).then(({ exitCode }) => {
-      // Logged, and the run carries on: the worst case is a later prompt.
-      if (exitCode !== 0) {
-        run.log(`sudo keep-alive: sudo -n -v exited with ${exitCode}`)
-      }
-    })
-  }, 60_000)
-  keepAlive.unref()
+  const askpassDir = join(options.home, '.local/state/dotfiles-setup/askpass')
+  const sudoEnv = { SUDO_ASKPASS: join(askpassDir, 'askpass') }
   try {
-    await setupAfterPassword(run, system, options)
+    await askForPassword(run, system, askpassDir, sudoEnv)
+    await setupAfterPassword(run, system, options, sudoEnv)
   } finally {
-    clearInterval(keepAlive)
+    // However setup ends: the password goes, and sudo forgets it.
+    system.remove(askpassDir)
+    await system.exec('sudo', ['-k'], { onLine: () => {} })
   }
 }
 
-async function setupAfterPassword(run: Run, system: System, options: SetupOptions) {
+// Asks once, up front (Aaron, 2026-12-07: always ask), and keeps the password
+// behind SUDO_ASKPASS for the rest of the run, as Strap does: `sudo -A` reads
+// it from the script, so it works even when something clears sudo's cached
+// password, as `brew bundle`'s cask upgrades did (lessons report, 2026-12-08).
+async function askForPassword(
+  run: Run,
+  system: System,
+  askpassDir: string,
+  sudoEnv: { SUDO_ASKPASS: string },
+) {
+  // A crashed run can leave the script behind.
+  system.remove(askpassDir)
+  await run.step('Password', async ({ exec }) => {
+    for (let attempt = 1; ; attempt++) {
+      const password = await system.askSecret('Password (for sudo): ')
+      system.write(sudoEnv.SUDO_ASKPASS, askpassScript(password), { mode: 0o700 })
+      try {
+        await exec('sudo', ['-A', '-v'], { env: sudoEnv })
+        return
+      } catch (error) {
+        if (attempt === 3) {
+          throw error
+        }
+        run.log('Password: sudo -A -v failed, asking again')
+      }
+    }
+  })
+}
+
+// A script that prints the password, in single quotes so the shell reads it
+// as it is.
+function askpassScript(password: string) {
+  return `#!/bin/sh\nprintf '%s\\n' '${password.replaceAll("'", "'\\''")}'\n`
+}
+
+async function setupAfterPassword(
+  run: Run,
+  system: System,
+  options: SetupOptions,
+  sudoEnv: { SUDO_ASKPASS: string },
+) {
   const { home, source, shells, fish } = options
 
   // Early, so its passphrase is asked right after the password. A linked
@@ -81,9 +114,18 @@ async function setupAfterPassword(run: Run, system: System, options: SetupOption
     })
   })
 
-  // Installs chezmoi, mise and fish; skips what's installed.
+  // Installs what's missing (chezmoi, mise, fish and the rest); skips what's
+  // installed. With SUDO_ASKPASS, Homebrew runs sudo -A, so a cask never asks.
+  // --no-upgrade (Aaron, 2026-12-08): setup installs, it doesn't upgrade. By
+  // default brew bundle also upgrades everything outdated: at the cutover that
+  // was 155 packages and ~35 minutes, in silence while downloading, with an
+  // app's own admin dialog (Docker's) stopping the run halfway. Upgrades are
+  // `brew upgrade`, when Aaron chooses; on a fresh Mac nothing is outdated, so
+  // nothing is lost there.
   await run.step('Brewfile', async ({ exec }) => {
-    await exec(brew, ['bundle', '--file', join(source, 'brew/Brewfile')])
+    await exec(brew, ['bundle', '--no-upgrade', '--file', join(source, 'brew/Brewfile')], {
+      env: sudoEnv,
+    })
   })
 
   // bob (from the Brewfile) installs Neovim's stable release, if it isn't
@@ -99,6 +141,13 @@ async function setupAfterPassword(run: Run, system: System, options: SetupOption
   // fails the step (stdin is closed) instead of being answered silently.
   await run.step('mise tools', async ({ exec }) => {
     await exec(mise, ['-C', home, 'install'])
+  })
+
+  // agent-browser (a mise tool, from npm) drives a Chrome for Testing it
+  // downloads itself; `install` skips it when the newest is already there.
+  // Through mise, since mise isn't on setup's PATH.
+  await run.step('agent-browser Chrome', async ({ exec }) => {
+    await exec(mise, ['-C', home, 'exec', '--', 'agent-browser', 'install'])
   })
 
   // fisher update installs what fish_plugins lists (linked by Dotfiles).
@@ -117,14 +166,20 @@ async function setupAfterPassword(run: Run, system: System, options: SetupOption
     }
     // Appends fish's path as root. The path and the file are passed as
     // arguments ($1, $2), so neither is ever read as shell code.
-    await exec('sudo', ['sh', '-c', 'printf "%s\\n" "$1" >> "$2"', 'sh', fish, shells], {
-      interactive: true,
+    await exec('sudo', ['-A', 'sh', '-c', 'printf "%s\\n" "$1" >> "$2"', 'sh', fish, shells], {
+      env: sudoEnv,
     })
   })
 
   // .test names resolve to this Mac. Adds what's missing, then restarts
   // dnsmasq so a changed config takes effect. Root: it listens on port 53.
+  // Skipped when demo.test already resolves, which needs both the resolver
+  // file and a running dnsmasq with the .test line: each restart as root
+  // re-takes root ownership of dnsmasq's Homebrew paths, and says so.
   await run.step('dnsmasq', async ({ exec }) => {
+    if (await system.resolves('demo.test')) {
+      return 'already done'
+    }
     const conf = system.read(dnsmasqConf) ?? ''
     if (!conf.includes(dnsmasqLine)) {
       const separator = conf === '' || conf.endsWith('\n') ? '' : '\n'
@@ -134,22 +189,68 @@ async function setupAfterPassword(run: Run, system: System, options: SetupOption
       await exec(
         'sudo',
         [
+          '-A',
           'sh',
           '-c',
           'mkdir -p /etc/resolver && printf "nameserver 127.0.0.1\\n" > "$1"',
           'sh',
           testResolver,
         ],
+        { env: sudoEnv },
+      )
+    }
+    await exec('sudo', ['-A', brew, 'services', 'restart', 'dnsmasq'], { env: sudoEnv })
+  })
+
+  // Last: needs fish installed and in the shells list. sudo, so the password
+  // from the askpass script is used; plain chsh would ask again. Safe to repeat.
+  await run.step('Login shell', async ({ exec }) => {
+    await exec('sudo', ['-A', 'chsh', '-s', fish, basename(home)], { env: sudoEnv })
+  })
+
+  // Last, because it may open the browser to log in to GitHub, and by then
+  // nothing else is left to wait for. `.gitconfig` sends GitHub over SSH, so git
+  // can't reach GitHub until this Mac's key is there. Skipped when GitHub's
+  // public key list already has it. gh needs the admin:public_key permission to
+  // add a key: a fresh login asks for it, an existing one is refreshed with it.
+  await run.step('GitHub SSH key', async ({ exec }) => {
+    const pubKey = join(home, '.ssh/id_ed25519.pub')
+    if (await githubHasKey(system, system.read(pubKey))) {
+      return 'already done'
+    }
+    const status = await system.run(gh, ['auth', 'status', '--hostname', 'github.com'])
+    if (status.exitCode === 0) {
+      // With git_protocol https, refresh asks to set git up with gh's
+      // credentials, which would write to ~/.gitconfig, a link into this repo.
+      // ssh matches .gitconfig's insteadOf anyway.
+      await exec(gh, ['config', 'set', 'git_protocol', 'ssh', '--host', 'github.com'])
+      await exec(
+        gh,
+        ['auth', 'refresh', '--hostname', 'github.com', '--scopes', 'admin:public_key'],
+        {
+          interactive: true,
+        },
+      )
+    } else {
+      await exec(
+        gh,
+        [
+          'auth',
+          'login',
+          '--hostname',
+          'github.com',
+          '--git-protocol',
+          'ssh',
+          '--web',
+          '--skip-ssh-key',
+          '--scopes',
+          'admin:public_key',
+        ],
         { interactive: true },
       )
     }
-    await exec('sudo', [brew, 'services', 'restart', 'dnsmasq'], { interactive: true })
-  })
-
-  // Last: needs fish installed and in the shells list. sudo, so the cached
-  // password is used; plain chsh would ask again. Safe to repeat.
-  await run.step('Login shell', async ({ exec }) => {
-    await exec('sudo', ['chsh', '-s', fish, basename(home)], { interactive: true })
+    const name = (await system.run('scutil', ['--get', 'ComputerName'])).stdout.trim()
+    await exec(gh, ['ssh-key', 'add', pubKey, '--title', name])
   })
 }
 
@@ -177,4 +278,17 @@ export async function homeFolderSteps(
   await run.step('Dotfiles', async ({ exec }) => {
     await exec('chezmoi', ['apply', '--no-tty'], { env: { HOME: home } })
   })
+}
+
+// Whether GitHub's public key list has this public key (the text of a .pub
+// file: type, key, comment). Compares the key part only.
+async function githubHasKey(system: System, pubKey: string | undefined) {
+  const key = pubKey?.trim().split(/\s+/)[1]
+  if (key === undefined) {
+    return false
+  }
+  const listed = await system.run('curl', ['-fsSL', githubKeysUrl])
+  return (
+    listed.exitCode === 0 && listed.stdout.split('\n').some((line) => line.split(/\s+/)[1] === key)
+  )
 }

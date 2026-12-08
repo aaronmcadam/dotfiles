@@ -4,13 +4,13 @@ TypeScript development with neovim.
 
 ## Installation
 
-On a fresh Mac, one command. It installs the Command Line Tools (then asks you to run it again), clones this repo into `~/dotfiles`, installs Homebrew, Node and pnpm, then hands over to `setup`:
+On a fresh Mac, one command. It installs the Command Line Tools (then asks you to run it again), clones this repo into `~/dotfiles`, installs Homebrew and pnpm (pnpm brings the Node the repo's scripts run on), then hands over to `setup`:
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/aaronmcadam/dotfiles/main/bootstrap.sh)"
 ```
 
-`setup` asks for your password once, then the new SSH key's passphrase, and can be left to finish. Afterwards, add the key to GitHub.
+`setup` asks for your password once, then the new SSH key's passphrase, and can be left to finish until its last step. At the very end it adds the key to GitHub, since `.gitconfig` sends every GitHub URL over SSH (`insteadOf`): on a fresh Mac that opens the browser to log in to GitHub with `gh`.
 
 On a Mac that's already set up, run either from the repo. Both are safe to repeat:
 
@@ -19,10 +19,11 @@ On a Mac that's already set up, run either from the repo. Both are safe to repea
 ~/dotfiles/bootstrap.sh --dry-run  # print what setup would do; change nothing
 ```
 
-`setup check` reports which steps are done, without changing anything:
+Afterwards, `azdot` (in `~/bin`, from `home/bin/executable_azdot.tmpl`) runs the same tool from any folder. `azdot check` reports which steps are done, without changing anything, and `azdot setup` runs it again (safe to repeat; `--dry-run` prints what it would do):
 
 ```bash
-node ~/dotfiles/packages/setup/src/check.ts
+azdot check
+azdot setup --dry-run
 ```
 
 ### Notes
@@ -131,6 +132,34 @@ mise use -g node@lts
 mise outdated --bump   # what's newer
 mise upgrade --bump    # install it and rewrite the pins
 ```
+
+### Recipe: reviewing a branch, then adding commits to it (azwt)
+
+Keep one review worktree per project and check branches out there **detached**: you see exactly what was pushed, and no local branch is left behind. In the review worktree:
+
+```fish
+git fetch
+git switch --detach origin/some-fix
+```
+
+Run the same two lines again when the author pushes more; `git pull` doesn't work on a detached checkout.
+
+**To add your own commits** (a refactor, a small change before it merges), open the branch in a worktree of its own, from anywhere in the project:
+
+```fish
+azwt -r some-fix
+```
+
+It creates a local `some-fix` tracking `origin/some-fix` and changes into it, so `git push` and `git pull` work against the author's branch. Nothing is pushed until you push.
+
+**If you checked the branch out without `--detach`** (`git switch some-fix` or `git checkout some-fix`), there's now a local branch, held by the review worktree, and `azwt -r` stops and says so. In the review worktree, detach and drop the local branch:
+
+```fish
+git switch --detach
+git branch -d some-fix
+```
+
+`git switch --detach` stays on the same commit, so no files change. `git branch -d` refuses if the branch has commits that aren't on `origin`; if it does, push them first, or keep working on that branch where it is.
 
 ## AzVim
 

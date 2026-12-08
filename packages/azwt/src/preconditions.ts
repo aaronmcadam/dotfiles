@@ -18,6 +18,8 @@ export type Failure =
   | { kind: 'folder-exists'; message: string; path: string }
   | { kind: 'local-branch-exists'; message: string; tip: BranchTip }
   | { kind: 'remote-branch-exists'; message: string; tip: BranchTip }
+  | { kind: 'remote-branch-missing'; message: string }
+  | { kind: 'branch-checked-out'; message: string; path: string }
 
 export type Plan = {
   projectRoot: string
@@ -33,6 +35,8 @@ export type PreconditionOptions = {
   branch: string
   remote: string
   base: string
+  // `-r`: the branch already exists on the remote.
+  remoteBranch?: boolean
 }
 
 async function git(cwd: string, args: string[]) {
@@ -64,6 +68,21 @@ async function branchTip(gitDir: string, ref: string, base: string): Promise<Bra
 async function refExists(gitDir: string, ref: string) {
   const result = await git(gitDir, ['rev-parse', '--verify', '--quiet', ref])
   return result.ok
+}
+
+// The worktree that has the branch checked out, if any.
+async function worktreeWithBranch(gitDir: string, branch: string) {
+  const list = await git(gitDir, ['worktree', 'list', '--porcelain'])
+  let path: string | undefined
+  for (const line of list.output.split('\n')) {
+    if (line.startsWith('worktree ')) {
+      path = line.slice('worktree '.length)
+    }
+    if (line === `branch refs/heads/${branch}`) {
+      return path
+    }
+  }
+  return undefined
 }
 
 export type Project = { gitDir: string; projectRoot: string }
@@ -117,7 +136,9 @@ export async function checkBranchPreconditions(
 ): Promise<PreconditionResult> {
   const { branch, remote, base } = options
   const { gitDir, projectRoot } = project
-  const folderName = branch.split('/').at(-1) ?? branch
+  // A nested branch name gets its folder in kebab case (feat/x/y → feat-x-y),
+  // so branches that share a last part don't collide.
+  const folderName = branch.replaceAll('/', '-')
   const worktreePath = join(projectRoot, folderName)
   const failures: Failure[] = []
 
@@ -163,7 +184,30 @@ export async function checkBranchPreconditions(
     })
   }
 
-  if (validName.ok && baseExists) {
+  if (validName.ok && baseExists && options.remoteBranch === true) {
+    // Only a branch that's on the remote alone: a review worktree checks
+    // branches out detached, so it leaves no local branch behind.
+    const checkedOutIn = await worktreeWithBranch(gitDir, branch)
+    if (checkedOutIn !== undefined) {
+      failures.push({
+        kind: 'branch-checked-out',
+        message: `The branch ${branch} is checked out in ${checkedOutIn}. To free it, run there: git switch --detach && git branch -d ${branch}`,
+        path: checkedOutIn,
+      })
+    } else if (await refExists(gitDir, `refs/heads/${branch}`)) {
+      failures.push({
+        kind: 'local-branch-exists',
+        message: `The branch ${branch} already exists locally; -r only takes a branch that's on ${remote} alone. If it has nothing you need, delete it: git branch -d ${branch}`,
+        tip: await branchTip(gitDir, `refs/heads/${branch}`, base),
+      })
+    }
+    if (!(await refExists(gitDir, `refs/remotes/${remote}/${branch}`))) {
+      failures.push({
+        kind: 'remote-branch-missing',
+        message: `The branch ${branch} isn't on ${remote}. To create it, drop -r.`,
+      })
+    }
+  } else if (validName.ok && baseExists) {
     const localRef = `refs/heads/${branch}`
     if (await refExists(gitDir, localRef)) {
       failures.push({

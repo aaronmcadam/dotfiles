@@ -1,5 +1,5 @@
 {
-  "name": "git-create-worktree",
+  "name": "azwt",
   "private": true,
   "type": "module",
   "scripts": {

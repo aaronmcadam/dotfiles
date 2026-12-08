@@ -4,7 +4,6 @@ function M.setup()
   local lsps = {
     "clangd", -- LSP for C/C++
     "cmake", -- LSP for cmake
-    "copilot",
     "eslint",
     "harper_ls", -- Grammar checker
     "gopls", -- LSP for Go

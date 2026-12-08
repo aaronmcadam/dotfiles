@@ -1,27 +1,10 @@
-// `setup check`: report whether this Mac matches the dotfiles. Changes nothing.
+// `azdot check`: report whether this Mac matches the dotfiles. Changes nothing.
 import { resolve } from 'node:path'
-import { Command, Option } from 'commander'
 import pc from 'picocolors'
 import { check, systemChecks } from './checks.ts'
 import { loggingSystem, macSystem } from './system.ts'
 
-const program = new Command('setup check')
-  .description('Report whether this Mac matches the dotfiles. Changes nothing.')
-  .option('--home <dir>', 'home folder to check', process.env.HOME)
-  .option('--source <dir>', 'the dotfiles repo', resolve(import.meta.dirname, '../../..'))
-  .option('--shells <file>', 'the list of allowed login shells', '/etc/shells')
-  .option('--login-shell <path>', 'the login shell (default: read with dscl)')
-  .option('--fish <path>', 'where fish is installed', '/opt/homebrew/bin/fish')
-  .option('--json', 'print the results as JSON (for tests)')
-  .option('--debug', 'log each command run and file read, and what came back (on stderr)')
-  .addOption(
-    new Option('--only <group>', 'check only the home folder or only system-wide').choices([
-      'home',
-      'system',
-    ]),
-  )
-  .parse()
-const opts = program.opts<{
+export type CheckOptions = {
   home: string
   source: string
   shells: string
@@ -30,46 +13,49 @@ const opts = program.opts<{
   json?: boolean
   only?: 'home' | 'system'
   debug?: boolean
-}>()
+}
 
-const system = opts.debug
-  ? loggingSystem(macSystem, (line) => console.error(pc.dim(`· ${line}`)))
-  : macSystem
-const home = resolve(opts.home)
-const source = resolve(opts.source)
-const results = [
-  ...(opts.only === 'system'
-    ? []
-    : await check(system, {
-        home,
-        source,
-        shells: opts.shells,
-        fish: opts.fish,
-        loginShell: opts.loginShell,
-      })),
-  ...(opts.only === 'home' ? [] : await systemChecks(system, { home, source })),
-]
+// Returns the exit code: 0 when every step is done.
+export async function runCheck(opts: CheckOptions): Promise<number> {
+  const system = opts.debug
+    ? loggingSystem(macSystem, (line) => console.error(pc.dim(`· ${line}`)))
+    : macSystem
+  const home = resolve(opts.home)
+  const source = resolve(opts.source)
+  const results = [
+    ...(opts.only === 'system'
+      ? []
+      : await check(system, {
+          home,
+          source,
+          shells: opts.shells,
+          fish: opts.fish,
+          loginShell: opts.loginShell,
+        })),
+    ...(opts.only === 'home' ? [] : await systemChecks(system, { home, source })),
+  ]
 
-const notDone = results.filter((r) => r.state !== 'done').length
-process.exitCode = notDone === 0 ? 0 : 1
-if (opts.json) {
-  console.log(JSON.stringify(results))
-} else {
-  const mark = {
-    done: pc.green('✓'),
-    missing: pc.red('✗'),
-    drifted: pc.yellow('!'),
-    skipped: pc.dim('-'),
-  }
-  const width = Math.max(...results.map((r) => r.step.length))
-  for (const r of results) {
+  const notDone = results.filter((r) => r.state !== 'done').length
+  if (opts.json) {
+    console.log(JSON.stringify(results))
+  } else {
+    const mark = {
+      done: pc.green('✓'),
+      missing: pc.red('✗'),
+      drifted: pc.yellow('!'),
+      skipped: pc.dim('-'),
+    }
+    const width = Math.max(...results.map((r) => r.step.length))
+    for (const r of results) {
+      console.log(
+        `${mark[r.state]} ${r.step.padEnd(width)}  ${r.state === 'done' ? pc.dim(r.detail) : r.detail}`,
+      )
+    }
     console.log(
-      `${mark[r.state]} ${r.step.padEnd(width)}  ${r.state === 'done' ? pc.dim(r.detail) : r.detail}`,
+      notDone === 0
+        ? pc.green('\nEverything is set up.')
+        : `\n${notDone} of ${results.length} steps need attention.`,
     )
   }
-  console.log(
-    notDone === 0
-      ? pc.green('\nEverything is set up.')
-      : `\n${notDone} of ${results.length} steps need attention.`,
-  )
+  return notDone === 0 ? 0 : 1
 }

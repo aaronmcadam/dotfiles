@@ -48,23 +48,6 @@ test('without .worktreerc, the branch starts from origin/main', async () => {
   expect(result).toMatchObject({ ok: true, base: 'origin/main' })
 })
 
-test('a name without a branch gets the prefix in front, and the folder keeps the plain name', async () => {
-  const result = await createWorktree({
-    cwd: repos.projectRoot,
-    target: { name: 'add-thing' },
-    prefix: 'aaron/',
-    push: false,
-    reporter: recordingReporter(),
-    logDir: repos.logDir,
-  })
-
-  expect(result).toMatchObject({
-    ok: true,
-    branch: 'aaron/add-thing',
-    worktreePath: join(repos.projectRoot, 'add-thing'),
-  })
-})
-
 test('trunk= in .worktreerc sets the branch the new one starts from', async () => {
   const releaseTip = await pushToOriginWithoutFetching(repos, 'release', 'release work')
   writeWorktreeRc(repos, 'trunk=release\n')
@@ -99,34 +82,6 @@ test('remote= in .worktreerc sets the remote it fetches from and starts from', a
   })
 
   expect(result).toMatchObject({ ok: true, base: 'upstream/main' })
-})
-
-test('prefix= in .worktreerc goes in front of a name given without a branch', async () => {
-  writeWorktreeRc(repos, 'prefix=team/\n')
-
-  const result = await createWorktree({
-    cwd: repos.projectRoot,
-    target: { name: 'add-thing' },
-    push: false,
-    reporter: recordingReporter(),
-    logDir: repos.logDir,
-  })
-
-  expect(result).toMatchObject({ ok: true, branch: 'team/add-thing' })
-})
-
-test('without a prefix anywhere, the prefix is the github.user from git config', async () => {
-  await git(repos.projectRoot, 'config', 'github.user', 'someone')
-
-  const result = await createWorktree({
-    cwd: repos.projectRoot,
-    target: { name: 'add-thing' },
-    push: false,
-    reporter: recordingReporter(),
-    logDir: repos.logDir,
-  })
-
-  expect(result).toMatchObject({ ok: true, branch: 'someone/add-thing' })
 })
 
 test('.worktreerc comment lines are skipped', () => {

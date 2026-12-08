@@ -183,7 +183,7 @@ describe('Ctrl-C', () => {
     const marker = join(repos.projectRoot, 'add-thing', 'post-setup-started')
     writeWorktreeRc(repos, 'post_setup="touch post-setup-started; sleep 31.4159"\n')
 
-    const proc = x(process.execPath, [cli, '-N', '-b', 'add-thing'], {
+    const proc = x(process.execPath, [cli, '-N', 'add-thing'], {
       nodeOptions: { cwd: repos.mainWorktree, detached: true },
     })
     const deadline = Date.now() + 15_000

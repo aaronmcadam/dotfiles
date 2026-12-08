@@ -9,11 +9,11 @@ import type { Reporter, StepId } from './reporter.ts'
 
 export type CreateWorktreeOptions = {
   cwd: string
-  // Either a full branch name, or a name that gets the prefix in front.
-  target: { branch: string } | { name: string }
+  target: { branch: string }
   // Overrides `.worktreerc` and the defaults when given.
   base?: string
-  prefix?: string
+  // `-r`: the branch already exists on the remote.
+  remoteBranch?: boolean
   push: boolean
   reporter: Reporter
   // The folder log files are written to.
@@ -107,10 +107,6 @@ async function gitOutput(cwd: string, args: string[]) {
   return result.stdout.trim()
 }
 
-async function defaultPrefix(cwd: string) {
-  return `${await gitOutput(cwd, ['config', 'github.user'])}/`
-}
-
 function hasBootstrapScript(worktreePath: string) {
   const file = join(worktreePath, 'package.json')
   if (!existsSync(file)) {
@@ -128,7 +124,7 @@ function startLog(logDir: string, branch: string) {
     .replace(/\.\d+Z$/, '')
   const folder = branch.split('/').at(-1) ?? branch
   const logPath = join(logDir, `${stamp}-${folder}.log`)
-  appendFileSync(logPath, `git-create-worktree: ${branch}\n`)
+  appendFileSync(logPath, `azwt: ${branch}\n`)
   return logPath
 }
 
@@ -150,10 +146,7 @@ export async function createWorktree(
   const { gitDir } = found.project
   const config = readWorktreeConfig(found.project.projectRoot)
   const base = options.base ?? `${config.remote}/${config.trunk}`
-  const branch =
-    'branch' in options.target
-      ? options.target.branch
-      : `${options.prefix ?? config.prefix ?? (await defaultPrefix(cwd))}${options.target.name}`
+  const branch = options.target.branch
   const host = remoteHost(await gitOutput(gitDir, ['remote', 'get-url', config.remote]))
   const run: Run = {
     reporter,
@@ -185,26 +178,34 @@ export async function createWorktree(
     branch,
     remote: config.remote,
     base,
+    remoteBranch: options.remoteBranch,
   })
   if (!checked.ok) {
     return { ok: false, reason: 'unmet-preconditions', failures: checked.failures, base }
   }
   const { worktreePath } = checked.plan
-  const baseCommit = await gitOutput(gitDir, ['rev-parse', '--verify', `${base}^{commit}`])
+  // A remote branch starts where its author left it, not at the base.
+  const startsFrom = options.remoteBranch === true ? `${config.remote}/${branch}` : base
+  const baseCommit = await gitOutput(gitDir, ['rev-parse', '--verify', `${startsFrom}^{commit}`])
 
   // `--no-track` stops git from making the new branch track its base, such
-  // as origin/main; the push step sets the branch's own upstream.
+  // as origin/main; the push step sets the branch's own upstream. With `-r`,
+  // the new branch tracks the remote one instead, so pull and push work at once.
   const worktreeAdded = await runStep(run, 'create-worktree', `Creating worktree ${worktreePath}`, {
     cwd: gitDir,
     command: 'git',
-    args: ['worktree', 'add', '--no-track', '-b', branch, worktreePath, baseCommit],
+    args:
+      options.remoteBranch === true
+        ? ['worktree', 'add', '--track', '-b', branch, worktreePath, `${config.remote}/${branch}`]
+        : ['worktree', 'add', '--no-track', '-b', branch, worktreePath, baseCommit],
   })
   if (!worktreeAdded) {
     return failed('create-worktree')
   }
   created.push({ kind: 'branch', name: branch }, { kind: 'worktree', path: worktreePath })
 
-  if (options.push) {
+  // A remote branch is pushed already.
+  if (options.push && options.remoteBranch !== true) {
     const pushed = await runStep(run, 'push', `Pushing to ${host}`, {
       cwd: worktreePath,
       command: 'git',
@@ -259,7 +260,7 @@ export async function createWorktree(
     ok: true,
     worktreePath,
     branch,
-    base,
+    base: startsFrom,
     baseCommit,
     upstream: options.push
       ? { kind: 'pushed', ref: `${config.remote}/${branch}` }

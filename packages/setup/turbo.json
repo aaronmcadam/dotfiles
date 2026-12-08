@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/home/**"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/home/**", "$TURBO_ROOT$/.chezmoiroot"]
     }
   }
 }

@@ -1,5 +1,8 @@
 // The logging adapter behind `--debug`: every call to the system is passed
 // through unchanged and logged with what came back.
+import { existsSync, mkdtempSync, realpathSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { fakeSystem } from './fake-system.ts'
 import { dryRunSystem, loggingSystem, macSystem } from './system.ts'
@@ -66,12 +69,14 @@ describe('loggingSystem', () => {
     expect(system.isLink('/Users/someone/.ssh')).toBe(false)
     expect(system.read('/etc/shells')).toBe('/bin/zsh\n')
     expect(system.read('/nowhere')).toBeUndefined()
+    expect(system.list('/opt/homebrew/bin')).toEqual(['brew'])
 
     expect(lines).toEqual([
       expect.stringMatching(/exists.*\/opt\/homebrew\/bin\/brew.*yes/),
       expect.stringMatching(/link.*\/Users\/someone\/\.ssh.*no/),
       expect.stringMatching(/read.*\/etc\/shells.*1 line/),
       expect.stringMatching(/read.*\/nowhere.*missing/),
+      expect.stringMatching(/list.*\/opt\/homebrew\/bin.*1 name$/),
     ])
   })
 
@@ -153,5 +158,43 @@ describe('dryRunSystem', () => {
     expect(system.read('/etc/shells')).toBe('/bin/zsh\n')
     expect(system.exists('/etc/shells')).toBe(true)
     expect(system.isLink('/home/.ssh')).toBe(true)
+  })
+})
+
+describe('the password', () => {
+  test('macSystem writes a private file in a private folder, and removes the folder', () => {
+    const dir = join(realpathSync(mkdtempSync(join(tmpdir(), 'askpass-'))), 'askpass')
+    const file = join(dir, 'askpass')
+
+    macSystem.write(file, 'secret', { mode: 0o700 })
+    const fileMode = statSync(file).mode & 0o777
+    const dirMode = statSync(dir).mode & 0o777
+    macSystem.remove(dir)
+
+    expect([fileMode, dirMode]).toEqual([0o700, 0o700])
+    expect(existsSync(dir)).toBe(false)
+  })
+
+  test('the logging adapter logs the prompt, never the answer', async () => {
+    const { lines, log } = logged()
+    const system = loggingSystem(fakeSystem({ secrets: ['hunter2'] }), log)
+
+    const answer = await system.askSecret('Password (for sudo): ')
+
+    expect(answer).toBe('hunter2')
+    expect(lines).toEqual(['ask      Password (for sudo):'])
+  })
+
+  test('a dry run asks nothing and removes nothing', async () => {
+    const { lines, log } = logged()
+    const inner = fakeSystem({ secrets: ['hunter2'], files: { '/home/askpass/askpass': 'x' } })
+    const system = dryRunSystem(inner, log)
+
+    await system.askSecret('Password (for sudo): ')
+    system.remove('/home/askpass')
+
+    expect(inner.asked).toEqual([])
+    expect(inner.exists('/home/askpass/askpass')).toBe(true)
+    expect(lines).toEqual(['would ask:   Password (for sudo):', 'would remove: /home/askpass'])
   })
 })

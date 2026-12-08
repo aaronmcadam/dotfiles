@@ -49,22 +49,22 @@ describe('where the worktree goes', () => {
     })
   })
 
-  test('a branch with one slash gets a folder named after the part after the slash', async () => {
+  test('a branch with one slash gets its folder in kebab case', async () => {
     const result = await checkPreconditions(optionsFor(repos.projectRoot, 'feat/X'))
 
     expect(result).toMatchObject({
       ok: true,
-      plan: { worktreePath: join(repos.projectRoot, 'X'), branch: 'feat/X' },
+      plan: { worktreePath: join(repos.projectRoot, 'feat-X'), branch: 'feat/X' },
     })
   })
 
-  test('a branch with several slashes gets a folder named after the last part', async () => {
+  test('a branch with several slashes gets its folder in kebab case: every slash becomes a dash', async () => {
     const result = await checkPreconditions(optionsFor(repos.projectRoot, 'aaron/ABC-1/add-thing'))
 
     expect(result).toMatchObject({
       ok: true,
       plan: {
-        worktreePath: join(repos.projectRoot, 'add-thing'),
+        worktreePath: join(repos.projectRoot, 'aaron-ABC-1-add-thing'),
         branch: 'aaron/ABC-1/add-thing',
       },
     })

@@ -15,13 +15,15 @@ const brewfile = `${source}/brew/Brewfile`
 const fishPlugins = `${source}/home/dot_config/fish/fish_plugins`
 const dnsmasqConf = '/opt/homebrew/etc/dnsmasq.conf'
 const bobNvim = `${home}/Library/Application Support/bob/nvim-bin/nvim`
+const agentBrowserChrome = `${home}/.agent-browser/browsers/chrome-158.0.8127.107`
 
 const commands = {
   xcode: 'xcode-select -p',
-  bundle: `${brew} bundle check --file ${brewfile}`,
+  bundle: `${brew} bundle check --no-upgrade --file ${brewfile}`,
   mise: `${mise} ls --global --missing`,
   fisher: `${fish} -c fisher list`,
   verifyDeps: `${pnpm} --dir ${source} --config.verify-deps-before-run=error run verify-deps`,
+  githubKeys: 'curl -fsSL https://github.com/aaronmcadam.keys',
 }
 
 // A Mac where every system-wide step is done.
@@ -33,18 +35,22 @@ function setUp(): FakeAnswers {
       [commands.mise]: { stdout: '' },
       [commands.fisher]: { stdout: 'jorgebucaran/fisher\njhillyerd/plugin-git\n' },
       [commands.verifyDeps]: { stdout: 'node_modules matches the lockfile\n' },
+      [commands.githubKeys]: {
+        stdout: 'ssh-ed25519 AAAAanotherKey\nssh-ed25519 AAAAthisMacsKey\n',
+      },
     },
     files: {
       [brew]: '',
-      '/opt/homebrew/bin/node': '',
       [mise]: '',
       [fish]: '',
       [bobNvim]: '',
+      [agentBrowserChrome]: '',
       [pnpm]: '',
       [`${home}/.config/fish/config.fish`]: "set -gx PNPM_HOME '/Users/someone/Library/pnpm'\n",
       [fishPlugins]: 'jorgebucaran/fisher\njhillyerd/plugin-git\n',
       '/etc/resolver/test': 'nameserver 127.0.0.1\n',
       [dnsmasqConf]: 'address=/.test/127.0.0.1\n',
+      [`${home}/.ssh/id_ed25519.pub`]: 'ssh-ed25519 AAAAthisMacsKey someone@mac\n',
     },
     hosts: ['demo.test'],
   }
@@ -69,14 +75,15 @@ describe('a set-up Mac', () => {
     expect(results.map((r) => [r.step, r.state])).toEqual([
       ['Command Line Tools', 'done'],
       ['Homebrew', 'done'],
-      ['Node', 'done'],
       ['Brewfile', 'done'],
       ['Neovim', 'done'],
       ['mise tools', 'done'],
+      ['agent-browser Chrome', 'done'],
       ['Fisher plugins', 'done'],
       ['pnpm', 'done'],
       ['Workspace dependencies', 'done'],
       ['dnsmasq', 'done'],
+      ['GitHub SSH key', 'done'],
     ])
   })
 })
@@ -90,6 +97,16 @@ describe('Neovim', () => {
 
     expect(step('Neovim').state).toBe('missing')
     expect(step('Neovim').detail).toContain(bobNvim)
+  })
+
+  test("without a Chrome in agent-browser's browsers folder, agent-browser Chrome is missing", async () => {
+    const answers = setUp()
+    delete answers.files![agentBrowserChrome]
+    answers.files![`${home}/.agent-browser/browsers/.DS_Store`] = ''
+
+    const { step } = await run(answers)
+
+    expect(step('agent-browser Chrome').state).toBe('missing')
   })
 })
 
@@ -115,15 +132,6 @@ describe('Command Line Tools, Homebrew, Node', () => {
     expect(step('Homebrew').state).toBe('missing')
     expect(step('Brewfile').state).toBe('skipped')
     expect(step('Brewfile').detail).toContain('Homebrew')
-  })
-
-  test('without Homebrew Node, Node is missing', async () => {
-    const answers = setUp()
-    delete answers.files!['/opt/homebrew/bin/node']
-
-    const { step } = await run(answers)
-
-    expect(step('Node').state).toBe('missing')
   })
 })
 
@@ -257,5 +265,17 @@ describe('dnsmasq', () => {
     const { step } = await run(answers)
 
     expect(step('dnsmasq').state).toBe('missing')
+  })
+})
+
+describe('GitHub SSH key', () => {
+  test("missing when GitHub's key list doesn't have this Mac's key", async () => {
+    const answers = setUp()
+    answers.runs![commands.githubKeys] = { stdout: 'ssh-ed25519 AAAAanotherKey\n' }
+
+    const { step } = await run(answers)
+
+    expect(step('GitHub SSH key').state).toBe('missing')
+    expect(step('GitHub SSH key').detail).toContain('github.com/aaronmcadam.keys')
   })
 })

@@ -4,7 +4,6 @@ import { join } from 'node:path'
 export type WorktreeConfig = {
   trunk: string
   remote: string
-  prefix?: string
   installCmd?: string
   postSetup?: string
 }
@@ -36,7 +35,6 @@ export function readWorktreeConfig(projectRoot: string): WorktreeConfig {
   return {
     trunk: values.trunk ?? 'main',
     remote: values.remote ?? 'origin',
-    prefix: values.prefix,
     installCmd: values.install_cmd,
     postSetup: values.post_setup,
   }

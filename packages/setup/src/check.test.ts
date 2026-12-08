@@ -1,4 +1,4 @@
-// `setup check` against fake home folders in temporary directories. The tests
+// `azdot check` against fake home folders in temporary directories. The tests
 // check each step's state and the key fact in its detail, not the wording, so
 // the report can change without breaking them. Needs `chezmoi` on the PATH.
 // `--only home` keeps the system-wide checks, which read the system, out of it.
@@ -19,7 +19,7 @@ import { join, resolve } from 'node:path'
 import { x } from 'tinyexec'
 import { describe, expect, test } from 'vitest'
 
-const cli = resolve(import.meta.dirname, 'check.ts')
+const cli = resolve(import.meta.dirname, 'cli.ts')
 const repo = resolve(import.meta.dirname, '../../..')
 const fish = '/opt/homebrew/bin/fish'
 
@@ -33,6 +33,7 @@ async function check(
   writeFileSync(shells, (options.shells ?? ['/bin/zsh']).join('\n') + '\n')
   const args = [
     cli,
+    'check',
     '--json',
     '--only',
     'home',
@@ -206,7 +207,7 @@ describe('shells', () => {
 describe('options', () => {
   // Rejected while parsing, before any check reads the system.
   test('--only rejects a group that does not exist, and names the choices', async () => {
-    const run = await x('node', [cli, '--only', 'everything'])
+    const run = await x('node', [cli, 'check', '--only', 'everything'])
 
     expect(run.exitCode).toBe(1)
     expect(run.stderr).toContain('Allowed choices are home, system')

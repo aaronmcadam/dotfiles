@@ -4,9 +4,9 @@
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { fakeSystem, type FakeAnswers } from './fake-system.ts'
-import { macSystem } from './system.ts'
+import { macSystem, type System } from './system.ts'
 import { createRun, type RunEvent } from './run.ts'
 
 // A run whose events are recorded and whose log goes to a fresh temp folder.
@@ -315,5 +315,86 @@ describe('interactive', () => {
       step: 'Login shell',
       message: 'chsh -s /opt/homebrew/bin/fish exited with 1',
     })
+  })
+})
+
+describe('quiet', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  const minutes = (n: number) => n * 60_000
+  const quietEvents = (events: RunEvent[]) => events.filter((event) => event.type === 'quiet')
+
+  test('a step with no output for 2 minutes is reported as still running, and again every 2 minutes', async () => {
+    vi.useFakeTimers()
+    const { run, events } = startRun(['Brewfile'])
+
+    await run.step('Brewfile', async () => {
+      await vi.advanceTimersByTimeAsync(minutes(5))
+    })
+
+    expect(quietEvents(events)).toEqual([
+      { type: 'quiet', step: 'Brewfile', quietMs: minutes(2) },
+      { type: 'quiet', step: 'Brewfile', quietMs: minutes(4) },
+    ])
+  })
+
+  test('output starts the 2 minutes again', async () => {
+    vi.useFakeTimers()
+    const { run, events } = startRun(['Brewfile'])
+
+    await run.step('Brewfile', async ({ output }) => {
+      await vi.advanceTimersByTimeAsync(minutes(1.5))
+      output('Installing llvm')
+      await vi.advanceTimersByTimeAsync(minutes(1.5))
+      expect(quietEvents(events)).toEqual([])
+      await vi.advanceTimersByTimeAsync(minutes(0.5))
+    })
+
+    expect(quietEvents(events)).toEqual([{ type: 'quiet', step: 'Brewfile', quietMs: minutes(2) }])
+  })
+
+  test('nothing is reported once the step has ended, even when it failed', async () => {
+    vi.useFakeTimers()
+    const { run, events } = startRun(['Brewfile', 'Neovim'])
+
+    await run.step('Brewfile', async () => {
+      throw new Error('brew bundle exited with 1')
+    })
+    await vi.advanceTimersByTimeAsync(minutes(10))
+
+    expect(quietEvents(events)).toEqual([])
+  })
+
+  test('an interactive command is never reported as quiet: it may be waiting for you', async () => {
+    vi.useFakeTimers()
+    const fake = fakeSystem({ runs: { 'ssh-keygen -t ed25519': {} } })
+    const system: System = {
+      ...fake,
+      async exec(command, args, options) {
+        await vi.advanceTimersByTimeAsync(minutes(5))
+        return fake.exec(command, args, options)
+      },
+    }
+    const events: RunEvent[] = []
+    const logFile = join(mkdtempSync(join(tmpdir(), 'setup-run-')), 'run.log')
+    const run = createRun({ labels: ['SSH key'], reporter: (e) => events.push(e), logFile, system })
+
+    await run.step('SSH key', async ({ exec }) => {
+      await exec('ssh-keygen', ['-t', 'ed25519'], { interactive: true })
+    })
+
+    expect(quietEvents(events)).toEqual([])
+  })
+
+  test('the log file records it', async () => {
+    vi.useFakeTimers()
+    const { run, logFile } = startRun(['Brewfile'])
+
+    await run.step('Brewfile', async () => {
+      await vi.advanceTimersByTimeAsync(minutes(2))
+    })
+
+    expect(readFileSync(logFile, 'utf8')).toContain('Brewfile: still running, no output for 2m')
   })
 })

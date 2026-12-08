@@ -145,18 +145,12 @@ export async function systemChecks(system: System, options: SystemCheckOptions):
         },
   )
 
-  // Homebrew and its Node
+  // Homebrew
   const hasBrew = system.exists(brew)
   results.push(
     hasBrew
       ? { step: 'Homebrew', state: 'done', detail: brew }
       : { step: 'Homebrew', state: 'missing', detail: `no ${brew}` },
-  )
-  const node = '/opt/homebrew/bin/node'
-  results.push(
-    system.exists(node)
-      ? { step: 'Node', state: 'done', detail: node }
-      : { step: 'Node', state: 'missing', detail: `no ${node}` },
   )
 
   // Brewfile
@@ -181,6 +175,16 @@ export async function systemChecks(system: System, options: SystemCheckOptions):
   } else {
     results.push(await checkMiseTools(system, { mise }))
   }
+
+  // agent-browser Chrome: a Chrome for Testing that `agent-browser install`
+  // downloaded. Which version isn't checked: that would mean the network.
+  const browsers = join(home, '.agent-browser/browsers')
+  const chromes = system.list(browsers).filter((name) => name.startsWith('chrome-'))
+  results.push(
+    chromes.length > 0
+      ? { step: 'agent-browser Chrome', state: 'done', detail: chromes.join(', ') }
+      : { step: 'agent-browser Chrome', state: 'missing', detail: `no chrome-* in ${browsers}` },
+  )
 
   // Fisher plugins
   if (!system.exists(fish)) {
@@ -251,6 +255,7 @@ export async function systemChecks(system: System, options: SystemCheckOptions):
   }
 
   results.push(await checkDnsmasq(system))
+  results.push(await checkGithubKey(system, home))
 
   return results
 }
@@ -264,7 +269,15 @@ export async function checkBrewfile(
   system: System,
   { source, brew }: { source: string; brew: string },
 ): Promise<Result> {
-  const bundle = await system.run(brew, ['bundle', 'check', '--file', brewfilePath(source)])
+  // --no-upgrade, like the Brewfile step: installed is done, outdated is fine
+  // (upgrades are left to `brew upgrade`).
+  const bundle = await system.run(brew, [
+    'bundle',
+    'check',
+    '--no-upgrade',
+    '--file',
+    brewfilePath(source),
+  ])
   const detail = (bundle.stdout + bundle.stderr).trim()
   return bundle.exitCode === 0
     ? { step: 'Brewfile', state: 'done', detail }
@@ -310,4 +323,26 @@ export async function checkDnsmasq(system: System): Promise<Result> {
         state: problems.length === 3 ? 'missing' : 'drifted',
         detail: problems.join('; '),
       }
+}
+
+// GitHub SSH key: GitHub's public key list (no login needed) has this Mac's key.
+const githubKeysUrl = 'https://github.com/aaronmcadam.keys'
+
+export async function checkGithubKey(system: System, home: string): Promise<Result> {
+  const pubKey = join(home, '.ssh/id_ed25519.pub')
+  const key = system.read(pubKey)?.trim().split(/\s+/)[1]
+  if (key === undefined) {
+    return { step: 'GitHub SSH key', state: 'missing', detail: `no ${pubKey}` }
+  }
+  const listed = await system.run('curl', ['-fsSL', githubKeysUrl])
+  if (listed.exitCode !== 0) {
+    return {
+      step: 'GitHub SSH key',
+      state: 'missing',
+      detail: (listed.stdout + listed.stderr).trim() || `couldn't fetch ${githubKeysUrl}`,
+    }
+  }
+  return listed.stdout.split('\n').some((line) => line.split(/\s+/)[1] === key)
+    ? { step: 'GitHub SSH key', state: 'done', detail: `listed at ${githubKeysUrl}` }
+    : { step: 'GitHub SSH key', state: 'missing', detail: `not listed at ${githubKeysUrl}` }
 }

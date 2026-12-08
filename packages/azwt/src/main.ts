@@ -11,7 +11,7 @@ import {
 import type { Reporter, StepId } from './reporter.ts'
 
 // Everything the tool draws goes to stderr, because stdout is reserved for
-// the worktree path that `gwc` reads.
+// the worktree path that `azwt` reads.
 const output = process.stderr
 
 const networkSteps: StepId[] = ['fetch', 'push']
@@ -52,6 +52,14 @@ function clackReporter(verbose: boolean): Reporter {
         }
         current = spinner({ output })
         current.start(running())
+        // Clack's spinner switches the keyboard to raw mode, where Ctrl-C is a
+        // keypress that @clack/core's block() answers with process.exit(0): no
+        // summary, exit code 0, and the running git command not stopped. Raw
+        // mode off keeps Ctrl-C a signal for the SIGINT handler below, as in
+        // azdot setup and openclaw. Cost: keys typed during a run show.
+        if (process.stdin.isTTY) {
+          process.stdin.setRawMode(false)
+        }
         ticker = setInterval(() => current?.message(running()), 1000)
       }
       if (event.type === 'step-output') {
@@ -115,50 +123,44 @@ function reportResult(result: CreateWorktreeResult) {
 }
 
 const program = new Command()
-  .name('git-create-worktree')
-  .argument('[name]', 'a name that gets the prefix in front to make the branch name')
-  .option('-b, --branch <branch>', 'the full name of the branch to create')
+  .name('azwt')
+  .argument(
+    '<branch>',
+    'the branch; a nested name gets its folder in kebab case (feat/x/y → feat-x-y)',
+  )
+  .option(
+    '-r, --remote-branch',
+    'create the worktree for a branch that already exists on the remote',
+  )
   .option('-B, --base <base>', 'the commit or branch to start from (default: <remote>/<trunk>)')
-  .option('-p, --prefix <prefix>', 'the prefix for a name given without --branch')
   .option('-N, --no-create-upstream', "don't push the branch or set its upstream")
   .option('-v, --verbose', 'show every output line instead of folding them away')
   .configureOutput({ writeOut: (text) => process.stderr.write(text) })
 
 program.parse()
 const options = program.opts<{
-  branch?: string
+  remoteBranch?: boolean
   base?: string
-  prefix?: string
   createUpstream: boolean
   verbose?: boolean
 }>()
-const [name] = program.args
-
-function targetFromArguments(): { branch: string } | { name: string } {
-  if (options.branch !== undefined) {
-    return { branch: options.branch }
-  }
-  if (name !== undefined) {
-    return { name }
-  }
-  return program.error('Give a branch with -b, or a name.')
-}
-const target = targetFromArguments()
+const [branch = ''] = program.args
+const target = { branch }
 
 // Ctrl-C aborts the run: the running command is stopped, later steps are
 // skipped, and the failure summary is printed before exiting.
 const controller = new AbortController()
 process.on('SIGINT', () => controller.abort())
 
-intro(pc.inverse(' git-create-worktree '), { output })
+intro(pc.inverse(' azwt '), { output })
 const result = await createWorktree({
   cwd: process.cwd(),
   target,
   base: options.base,
-  prefix: options.prefix,
+  remoteBranch: options.remoteBranch === true,
   push: options.createUpstream,
   reporter: clackReporter(options.verbose === true),
-  logDir: '/tmp/git-create-worktree',
+  logDir: '/tmp/azwt',
   signal: controller.signal,
 })
 reportResult(result)

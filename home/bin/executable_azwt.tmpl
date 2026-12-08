@@ -1,0 +1,9 @@
+#!/bin/sh
+# azwt: creates a git worktree (packages/azwt). Runs it with the repo's own
+# Node, the one pnpm installs from package.json's devEngines.runtime, not the
+# one on the PATH (as `azdot` does). Called directly rather than through
+# `pnpm exec`, which would run it from the repo instead of the current folder.
+# The fish function of the same name calls this and `cd`s into what it prints.
+# chezmoi fills in the repo's path when it writes this file.
+repo="{{ .chezmoi.workingTree }}"
+exec "$repo/node_modules/.bin/node" "$repo/packages/azwt/src/cli.ts" "$@"

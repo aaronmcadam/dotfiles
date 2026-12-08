@@ -9,6 +9,9 @@ export type RunEvent =
   | { type: 'finished'; step: string; durationMs: number }
   | { type: 'failed'; step: string; message: string }
   | { type: 'output'; step: string; line: string }
+  // No output for a while: still running, not stuck (Homebrew downloads in
+  // silence). Every 2 minutes; never during an interactive command.
+  | { type: 'quiet'; step: string; quietMs: number }
   | { type: 'cancelled'; step: string }
   | { type: 'interactive-started'; step: string; command: string }
   | { type: 'interactive-finished'; step: string; exitCode: number }
@@ -45,6 +48,8 @@ function logLine(event: RunEvent): string {
       return `${event.step}: failed: ${event.message}`
     case 'output':
       return `${event.step}: ${event.line}`
+    case 'quiet':
+      return `${event.step}: still running, no output for ${Math.round(event.quietMs / 60_000)}m`
     case 'cancelled':
       return `${event.step}: cancelled`
     case 'interactive-started':
@@ -62,6 +67,8 @@ export type RunOptions = {
   // Aborted by the CLI on Ctrl-C.
   signal?: AbortSignal
 }
+
+const quietInterval = 2 * 60_000
 
 export function createRun({ labels, reporter: reportToUser, logFile, system, signal }: RunOptions) {
   mkdirSync(dirname(logFile), { recursive: true })
@@ -86,8 +93,27 @@ export function createRun({ labels, reporter: reportToUser, logFile, system, sig
       }
       reporter({ type: 'started', step: label })
       const startedAt = performance.now()
+      // The quiet clock: restarted by output, stopped while an interactive
+      // command has the terminal and when the step ends.
+      let quietTimer: ReturnType<typeof setTimeout> | undefined
+      let quietMs = 0
+      const stopQuietClock = () => clearTimeout(quietTimer)
+      const startQuietClock = () => {
+        stopQuietClock()
+        quietTimer = setTimeout(() => {
+          quietMs += quietInterval
+          reporter({ type: 'quiet', step: label, quietMs })
+          startQuietClock()
+        }, quietInterval)
+        quietTimer.unref?.()
+      }
+      startQuietClock()
       try {
-        const output = (line: string) => reporter({ type: 'output', step: label, line })
+        const output = (line: string) => {
+          quietMs = 0
+          startQuietClock()
+          reporter({ type: 'output', step: label, line })
+        }
         const exec = async (
           command: string,
           args: string[],
@@ -98,6 +124,7 @@ export function createRun({ labels, reporter: reportToUser, logFile, system, sig
         ) => {
           const commandLine = [command, ...args].join(' ')
           if (interactive) {
+            stopQuietClock()
             reporter({ type: 'interactive-started', step: label, command: commandLine })
           }
           const { exitCode } = await system.exec(command, args, {
@@ -108,6 +135,8 @@ export function createRun({ labels, reporter: reportToUser, logFile, system, sig
           })
           if (interactive) {
             reporter({ type: 'interactive-finished', step: label, exitCode })
+            quietMs = 0
+            startQuietClock()
           }
           if (exitCode !== 0) {
             throw new Error(`${commandLine} exited with ${exitCode}`)
@@ -135,6 +164,8 @@ export function createRun({ labels, reporter: reportToUser, logFile, system, sig
           step: label,
           message: error instanceof Error ? error.message : String(error),
         })
+      } finally {
+        stopQuietClock()
       }
     },
 

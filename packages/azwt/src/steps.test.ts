@@ -37,7 +37,7 @@ test('it creates the branch and checks it out in a worktree at the planned path'
     logDir: repos.logDir,
   })
 
-  const worktreePath = join(repos.projectRoot, 'add-thing')
+  const worktreePath = join(repos.projectRoot, 'feat-add-thing')
   expect(result).toMatchObject({ ok: true, worktreePath })
   expect(await git(worktreePath, 'branch', '--show-current')).toBe('feat/add-thing')
 })

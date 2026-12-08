@@ -46,8 +46,6 @@ alias gv "nvim '+:horizontal topleft Git'"
 # Rebase interactively on trunk (reads from .worktreerc)
 alias grbim "git fetch (git trunk --remote) (git trunk) && git rebase --interactive (git trunk --ref)"
 
-# Create a new worktree - use gwc function in functions/gwc.fish
-
 # Remove the current git worktree and navigate to the repo root
 # and list worktrees to show the worktree has been removed.
 # Must be run from within the worktree directory

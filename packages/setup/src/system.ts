@@ -1,6 +1,15 @@
 // The port: everything the checks need to know about the system. The real
 // adapter reads this Mac; tests pass a fake with canned answers.
-import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname } from 'node:path'
 import { lookup } from 'node:dns/promises'
 import { x } from 'tinyexec'
@@ -28,8 +37,15 @@ export type System = {
   exists(path: string): boolean
   isLink(path: string): boolean
   read(path: string): string | undefined
-  // Writes a file, creating its folder if needed.
-  write(path: string, text: string): void
+  // The names in a folder; none if it's missing.
+  list(path: string): string[]
+  // Writes a file, creating its folder if needed. With a mode (0o700), the
+  // file and any folder made for it are private to this user.
+  write(path: string, text: string, options?: { mode?: number }): void
+  // Deletes a file or a folder with everything in it; nothing if it's missing.
+  remove(path: string): void
+  // Asks on the terminal without echoing what's typed.
+  askSecret(prompt: string): Promise<string>
   resolves(host: string): Promise<boolean>
 }
 
@@ -65,10 +81,17 @@ export const macSystem: System = {
   exists: (path) => existsSync(path),
   isLink: (path) => existsSync(path) && lstatSync(path).isSymbolicLink(),
   read: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
-  write(path, text) {
-    mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, text)
+  list: (path) => (existsSync(path) ? readdirSync(path) : []),
+  write(path, text, { mode } = {}) {
+    mkdirSync(dirname(path), { recursive: true, ...(mode === undefined ? {} : { mode }) })
+    writeFileSync(path, text, mode === undefined ? {} : { mode })
+    if (mode !== undefined) {
+      // writeFileSync's mode applies only to a new file.
+      chmodSync(path, mode)
+    }
   },
+  remove: (path) => rmSync(path, { recursive: true, force: true }),
+  askSecret: (prompt) => readSecret(prompt),
   async resolves(host) {
     try {
       await lookup(host)
@@ -77,6 +100,43 @@ export const macSystem: System = {
       return false
     }
   },
+}
+
+// Reads a line from the terminal with echo off. Ctrl-C ends it with an error.
+function readSecret(prompt: string): Promise<string> {
+  const { stdin, stdout } = process
+  if (!stdin.isTTY) {
+    return Promise.reject(new Error('needs a terminal to ask for the password'))
+  }
+  stdout.write(prompt)
+  stdin.setRawMode(true)
+  stdin.setEncoding('utf8')
+  stdin.resume()
+  return new Promise((resolve, reject) => {
+    let text = ''
+    const finish = () => {
+      stdin.off('data', onData)
+      stdin.setRawMode(false)
+      stdin.pause()
+      stdout.write('\n')
+    }
+    const onData = (chunk: string) => {
+      for (const char of chunk) {
+        if (char === '\r' || char === '\n') {
+          finish()
+          resolve(text)
+          return
+        }
+        if (char === '\u0003') {
+          finish()
+          reject(new Error('cancelled at the password prompt'))
+          return
+        }
+        text = char === '\u007f' || char === '\b' ? text.slice(0, -1) : text + char
+      }
+    }
+    stdin.on('data', onData)
+  })
 }
 
 // Wraps a System and logs every call and its result, for `setup check --debug`.
@@ -114,9 +174,24 @@ export function loggingSystem(inner: System, log: (line: string) => void): Syste
       )
       return text
     },
-    write(path, text) {
-      inner.write(path, text)
+    list(path) {
+      const names = inner.list(path)
+      log(`list     ${path} → ${names.length} name${names.length === 1 ? '' : 's'}`)
+      return names
+    },
+    write(path, text, options) {
+      inner.write(path, text, options)
       log(`write    ${path}`)
+    },
+    remove(path) {
+      inner.remove(path)
+      log(`remove   ${path}`)
+    },
+    // The prompt is logged, never the answer.
+    async askSecret(prompt) {
+      const answer = await inner.askSecret(prompt)
+      log(`ask      ${prompt.trim()}`)
+      return answer
     },
     async resolves(host) {
       const answer = await inner.resolves(host)
@@ -139,6 +214,14 @@ export function dryRunSystem(inner: System, log: (line: string) => void): System
     },
     write(path) {
       log(`would write: ${path}`)
+    },
+    remove(path) {
+      log(`would remove: ${path}`)
+    },
+    // Nothing runs, so nothing needs the password.
+    async askSecret(prompt) {
+      log(`would ask:   ${prompt.trim()}`)
+      return ''
     },
   }
 }

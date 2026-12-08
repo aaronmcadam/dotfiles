@@ -39,14 +39,10 @@ if [ ! -x /opt/homebrew/bin/brew ]; then
 fi
 eval "$(/opt/homebrew/bin/brew shellenv)"
 
-# Runs `setup`, which is TypeScript. mise installs the pinned Node later.
-if [ ! -x /opt/homebrew/bin/node ]; then
-  step "Installing Node"
-  brew install node
-fi
-
 # From pnpm's own installer (see specs/setup/PRD.md). Under zsh it writes its
-# PATH block to zsh's config; fish gets pnpm from main.fish.
+# PATH block to zsh's config; fish gets pnpm from main.fish. pnpm brings the
+# repo's Node too: `devEngines.runtime` in package.json pins it, and the
+# install below downloads it. (mise installs the global Node later, in `setup`.)
 if [ ! -x "$pnpm" ]; then
   step "Installing pnpm"
   curl -fsSL https://get.pnpm.io/install.sh | sh -
@@ -54,5 +50,6 @@ fi
 
 step "Installing the workspace's dependencies"
 "$pnpm" --dir "$repo" install --frozen-lockfile
+echo "The repo's Node: $("$pnpm" --dir "$repo" exec node --version)"
 
-exec node "$repo/packages/setup/src/setup.ts" "$@"
+exec "$pnpm" --dir "$repo" run setup "$@"

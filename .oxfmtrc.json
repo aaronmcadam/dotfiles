@@ -3,5 +3,11 @@
   "singleQuote": true,
   "semi": false,
   "printWidth": 100,
-  "ignorePatterns": ["home/**", "raycast/**", "stream-deck/**", "vimium/**"]
+  "ignorePatterns": [
+    "home/**",
+    "raycast/**",
+    "stream-deck/**",
+    "vimium/**",
+    ".claude/settings.local.json"
+  ]
 }

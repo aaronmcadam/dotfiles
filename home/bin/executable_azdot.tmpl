@@ -1,0 +1,8 @@
+#!/bin/sh
+# azdot: set this Mac up from the dotfiles (`azdot setup`), or check that it
+# matches them (`azdot check`). Runs packages/setup with the repo's own Node,
+# the one pnpm installs from package.json's devEngines.runtime, not the one on
+# the PATH. Called directly rather than through `pnpm exec`, which would run it
+# from the repo instead of the current folder. chezmoi fills in the repo's path.
+repo="{{ .chezmoi.workingTree }}"
+exec "$repo/node_modules/.bin/node" "$repo/packages/setup/src/cli.ts" "$@"

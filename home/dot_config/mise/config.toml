@@ -12,3 +12,7 @@ python = "3.13.2"
 ruby = "3.4.2"
 rust = "1.85.0"
 lua = "5.1.5"
+# Global npm packages, as mise tools: each has its own install, so a Node
+# upgrade doesn't lose them (a plain `npm i -g` stays with the Node it used).
+# "latest": always the newest release, from npm, the day it's out.
+"npm:agent-browser" = "latest"
